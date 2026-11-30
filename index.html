@@ -2718,9 +2718,9 @@ try{if(sessionStorage.getItem('fmbs_cover_done')){var c=document.getElementById(
 
         <div id="drainSection" style="display:none;">
           <div class="step-tag" data-step="skip"></div>
-          <div class="analysis-subhead second">Colors That Drain You</div>
-          <div class="drain-cmp" id="drainCompare"></div>
-          <div class="palette-guidance" id="drainCaption"></div>
+
+          <div class="drain-cmp" id="drainCompare" style="display:none;"></div>
+          <div class="palette-guidance" id="drainCaption" style="display:none;"></div>
 
           <div id="drainPalette" style="display:none;">
             <div class="analysis-subhead second" id="drainPaletteTitle">Your Opposite Color Palette</div>
@@ -4239,10 +4239,8 @@ function skinAnalysisHtml(r){
   let h = `<div class="skin-an"><h4>Your skin analysis</h4>`;
   h += `<div class="sa-sw"><div><span style="background:${saLabHex(L, a, b)}"></span>You</div></div>`;
   h += `<div class="sa-verdict">${skinToneLabel(r)}</div>`;
-  h += row('Depth', L >= 65 ? 'Light' : L >= 50 ? 'Medium' : 'Deep', 100 - pct(L, 30, 85), 'linear-gradient(90deg,#f1d6c4,#c99070,#6b3e2a)', ['light', 'deep'], null);
   h += row('Red', redPct >= 100 ? 'Usual or more' : 'Less than usual', pct(a, 0, 30), 'linear-gradient(90deg,#7fae7a,#d9c3b0,#d6455a)', ['green', 'red'], null);
   h += row('Yellow', b >= 20.15 ? 'Golden' : b >= 10.85 ? 'Medium' : 'Low', pct(b, 0, 30), 'linear-gradient(90deg,#7d9fd6,#ddd2c0,#e3b23c)', ['blue', 'yellow'], null);
-  h += row('Warmth', hue >= 52 ? 'Warm' : hue >= 42 ? 'Neutral' : 'Cool', pct(hue, 25, 75), 'linear-gradient(90deg,#d9718a,#dba07d,#e2b23c)', ['more red (cool)', 'more yellow (warm)'], null);
   const lessRed = a <= exp, midYel = b >= 10.85 && b < 20.15;
   const mark = ok => `<em class="${ok ? 'y' : 'n'}">${ok ? '✓' : '✕'}</em>`;
   const cup = (col, fill) => `<span class="sa-cup"><u style="height:${Math.max(0, Math.min(100, fill))}%;background:${col}"></u></span>`;
@@ -9350,36 +9348,44 @@ function rpTraits(result){
 function rpSkinStrip(ctx, x, y, w, r){
   const L = +r.skin_lab_L, a = +r.skin_lab_a, b = +r.lab_temperature_b;
   if(![L, a, b].every(v => isFinite(v))) return false;
+  const H = 96;
+  sgFillRoundRect(ctx, x - 2, y, w + 4, H, 14, 'rgba(248,226,230,0.55)');
   const cl = (v, lo, hi) => Math.max(0.02, Math.min(0.98, (v - lo) / (hi - lo)));
-  const exp = oliveExpectedRed(L), redPct = Math.round(a / exp * 100), yelPct = Math.round(b / WARMTH_NEUTRAL_LINE * 100), hue = Math.atan2(b, a) * 180 / Math.PI;
-  const bars = [['Depth', 1 - cl(L, 30, 85), ['#f1d6c4', '#c99070', '#6b3e2a'], 'light', 'deep'], ['Red', cl(a, 0, 30), ['#7fae7a', '#d9c3b0', '#d6455a'], 'green', 'red'],
-    ['Yellow', cl(b, 0, 30), ['#7d9fd6', '#ddd2c0', '#e3b23c'], 'blue', 'yellow'], ['Warmth', cl(hue, 25, 75), ['#d9718a', '#dba07d', '#e2b23c'], 'cool', 'warm']];
-  const eqW = 250, bw = (w - eqW - 30) / 2 - 18;
-  bars.forEach(([name, t, cols, lo, hi], i) => {
-    const bx = x + (i % 2) * (bw + 18), by = y + 14 + Math.floor(i / 2) * 42;
-    sgText(ctx, name, bx, by, { font: `500 12px ${RP_SERIF}`, color: RP_INK, align: 'left' });
-    const g = ctx.createLinearGradient(bx, 0, bx + bw, 0); cols.forEach((c, k) => g.addColorStop(k / (cols.length - 1), c));
-    sgFillRoundRect(ctx, bx, by + 6, bw, 6, 3, g);
-    sgFillCircle(ctx, bx + bw * t, by + 9, 5.5, '#fff'); ctx.strokeStyle = '#5c2430'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(bx + bw * t, by + 9, 5.5, 0, Math.PI * 2); ctx.stroke();
-    sgText(ctx, lo, bx, by + 23, { font: `400 9px ${SG_WORKSANS}`, color: RP_SOFT, align: 'left' });
-    sgText(ctx, hi, bx + bw, by + 23, { font: `400 9px ${SG_WORKSANS}`, color: RP_SOFT, align: 'right' });
+  const exp = oliveExpectedRed(L), redPct = Math.round(a / exp * 100), yelPct = Math.round(b / WARMTH_NEUTRAL_LINE * 100);
+  const lessRed = a <= exp, midYel = b >= 10.85 && b < 20.15, isOlive = lessRed && midYel;
+  const sk = Array.isArray(r.estimated_skin_rgb) ? rgbToHex(r.estimated_skin_rgb[0], r.estimated_skin_rgb[1], r.estimated_skin_rgb[2]) : saLabHex(L, a, b);
+  ctx.save(); ctx.shadowColor = 'rgba(120,50,60,0.18)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2; sgFillCircle(ctx, x + 40, y + H / 2 - 6, 24, sk); ctx.restore();
+  sgText(ctx, 'SKIN TONE', x + 40, y + H / 2 + 34, { font: `600 9.5px ${SG_WORKSANS}`, color: RP_SOFT, align: 'center' });
+  sgText(ctx, skinToneLabel(r), x + 80, y + 32, { font: `italic 600 17px ${RP_SERIF}`, color: RP_ROSE, align: 'left' });
+  const bars = [['Red', cl(a, 0, 30), ['#7fae7a', '#d9c3b0', '#d6455a'], 'green', 'red'], ['Yellow', cl(b, 0, 30), ['#7d9fd6', '#ddd2c0', '#e3b23c'], 'blue', 'yellow']];
+  const bx0 = x + 80, bw = 250;
+  bars.forEach(([name, t, cols, lo, hi], k) => {
+    const by = y + 54 + k * 26;
+    sgText(ctx, name, bx0, by + 4, { font: `500 13px ${RP_SERIF}`, color: RP_INK, align: 'left' });
+    sgText(ctx, lo, bx0 + 96, by + 3.5, { font: `400 10px ${SG_WORKSANS}`, color: RP_SOFT, align: 'right' });
+    const gx = bx0 + 102, g = ctx.createLinearGradient(gx, 0, gx + bw, 0); cols.forEach((c, n) => g.addColorStop(n / (cols.length - 1), c));
+    sgFillRoundRect(ctx, gx, by - 4, bw, 8, 4, g);
+    sgFillCircle(ctx, gx + bw * t, by, 6.5, '#fff', RP_ROSE, 2);
+    sgText(ctx, hi, gx + bw + 6, by + 3.5, { font: `400 10px ${SG_WORKSANS}`, color: RP_SOFT, align: 'left' });
   });
-  const R = 11, cupY = y + 40;
-  const cup = (cx, col, p) => { ctx.save(); ctx.beginPath(); ctx.arc(cx, cupY, R, 0, Math.PI * 2); ctx.fillStyle = '#f1e7e5'; ctx.fill(); ctx.clip();
+  const R = 15, cupY = y + 32;
+  const cup = (cx, col, p) => { ctx.save(); ctx.beginPath(); ctx.arc(cx, cupY, R, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.clip();
     const fh = 2 * R * Math.max(0, Math.min(1, p / 100)); ctx.fillStyle = col; ctx.fillRect(cx - R, cupY + R - fh, 2 * R, fh); ctx.restore();
-    ctx.strokeStyle = 'rgba(92,36,48,0.3)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cupY, R, 0, Math.PI * 2); ctx.stroke(); };
-  const cups = (cx, col, p) => { const n = Math.min(3, Math.ceil(Math.max(p, 1) / 100)); let px = cx; for(let k = 0; k < n; k++){ cup(px, col, Math.min(100, p - 100 * k)); px += 2 * R + 3; } return px - 3; };
-  const olive = r.skin_olive, lessRed = a <= exp, midYel = b >= 10.85 && b < 20.15;
-  const mark = (cx, ok) => { sgFillCircle(ctx, cx, cupY - R + 1, 5.5, ok ? '#5d8a5a' : '#b9a4a7'); sgText(ctx, ok ? '✓' : '✕', cx, cupY - R + 4.5, { font: `700 8px ${SG_WORKSANS}`, color: '#fff', align: 'center' }); };
-  let ex = x + w - eqW;
-  sgText(ctx, skinToneLabel(r), ex + eqW / 2, y + 8, { font: `600 13px ${RP_SERIF}`, color: RP_ROSE, align: 'center' });
-  let e = cups(ex + R, '#d6455a', redPct); mark(e - 2, lessRed); sgText(ctx, `red ${redPct}%`, (ex + e) / 2, cupY + R + 13, { font: `400 9.5px ${SG_WORKSANS}`, color: RP_SOFT, align: 'center' });
-  sgText(ctx, '+', e + 10, cupY + 4, { font: `500 14px ${RP_SERIF}`, color: RP_ROSE, align: 'center' });
-  const ys = e + 22 + R; e = cups(ys, '#e3b23c', yelPct); mark(e - 2, midYel); sgText(ctx, `yellow ${yelPct}%`, (ys - R + e) / 2, cupY + R + 13, { font: `400 9.5px ${SG_WORKSANS}`, color: RP_SOFT, align: 'center' });
-  sgText(ctx, '=', e + 10, cupY + 4, { font: `500 14px ${RP_SERIF}`, color: RP_ROSE, align: 'center' });
-  const oc = e + 22 + R; sgFillCircle(ctx, oc, cupY, R, '#a39a63'); mark(oc + R - 2, lessRed && midYel);
-  sgText(ctx, 'olive', oc, cupY + R + 13, { font: `400 9.5px ${SG_WORKSANS}`, color: RP_SOFT, align: 'center' });
-  sgText(ctx, lessRed && midYel ? 'You might have an olive skin tone.' : 'You might not have an olive skin tone.', ex + eqW / 2, cupY + R + 30, { font: `italic 400 10.5px ${RP_SERIF}`, color: RP_ROSE, align: 'center' });
+    ctx.strokeStyle = 'rgba(92,36,48,0.28)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cupY, R, 0, Math.PI * 2); ctx.stroke(); };
+  const cups = (cx, col, p) => { const n = Math.min(3, Math.ceil(Math.max(p, 1) / 100)); let px = cx; for(let k = 0; k < n; k++){ cup(px, col, Math.min(100, p - 100 * k)); px += 2 * R + 4; } return px - 4 - R; };
+  const mark = (cx, ok) => { sgFillCircle(ctx, cx, cupY - R + 2, 7, ok ? '#5d8a5a' : '#b9a4a7', '#fff', 1.5); sgText(ctx, ok ? '✓' : '✕', cx, cupY - R + 5.5, { font: `700 9px ${SG_WORKSANS}`, color: '#fff', align: 'center' }); };
+  const nR = Math.min(3, Math.ceil(Math.max(redPct, 1) / 100)), nY = Math.min(3, Math.ceil(Math.max(yelPct, 1) / 100));
+  const eqW = (nR + nY + 1) * (2 * R + 4) + 2 * 30;
+  const ex = (x + 500 + x + w) / 2 - eqW / 2; // centered in the space right of the bars
+  let s0 = ex + R, e = cups(s0, '#d6455a', redPct); mark(e + R - 3, lessRed);
+  sgText(ctx, `red ${redPct}%`, (s0 + e) / 2, cupY + R + 15, { font: `400 10.5px ${SG_WORKSANS}`, color: RP_SOFT, align: 'center' });
+  sgText(ctx, '+', e + R + 15, cupY + 6, { font: `500 18px ${RP_SERIF}`, color: RP_ROSE, align: 'center' });
+  s0 = e + 2 * R + 30; e = cups(s0, '#e3b23c', yelPct); mark(e + R - 3, midYel);
+  sgText(ctx, `yellow ${yelPct}%`, (s0 + e) / 2, cupY + R + 15, { font: `400 10.5px ${SG_WORKSANS}`, color: RP_SOFT, align: 'center' });
+  sgText(ctx, '=', e + R + 15, cupY + 6, { font: `500 18px ${RP_SERIF}`, color: RP_ROSE, align: 'center' });
+  const oc = e + 2 * R + 30; sgFillCircle(ctx, oc, cupY, R, '#a39a63'); mark(oc + R - 3, isOlive);
+  sgText(ctx, 'olive', oc, cupY + R + 15, { font: `400 10.5px ${SG_WORKSANS}`, color: RP_SOFT, align: 'center' });
+  sgText(ctx, isOlive ? 'You might have an olive skin tone.' : 'You might not have an olive skin tone.', ex + eqW / 2, y + H - 12, { font: `italic 500 13px ${RP_SERIF}`, color: RP_ROSE, align: 'center' });
   return true;
 }
 function drawReportPages(){
@@ -9406,7 +9412,7 @@ function drawReportPages(){
   story.forEach((l, i) => sgText(ctx, l, RP_W / 2, sy + i * 22, { font: sf, color: RP_INK, align: 'center' }));
   let y = sy + story.length * 22 + 26;
   const hasSkin = [result.skin_lab_L, result.skin_lab_a, result.lab_temperature_b].every(v => v != null && isFinite(+v));
-  const ph = hasSkin ? 312 : 212;
+  const ph = hasSkin ? 344 : 218; // (2026-11-30) a little more air between the meter rows
   sgFillRoundRect(ctx, X - 14, y, CW + 28, ph, 18, 'rgba(255,255,255,0.45)');
   ctx.strokeStyle = 'rgba(214,140,160,0.55)'; ctx.lineWidth = 1.1; sgRoundRectPath(ctx, X - 14, y, CW + 28, ph, 18); ctx.stroke();
   rpPill(ctx, X + 80, y, 'YOUR READINGS', `500 13px ${RP_SERIF}`, 20, 30, 'rgba(240,186,198,0.85)', RP_ROSE);
@@ -9426,9 +9432,9 @@ function drawReportPages(){
   const order = ['Warmth', 'Depth', 'Chroma', 'Contrast'];
   rows.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)).forEach((r, i) => {
     const colW = (CW - 50) / 2;
-    rpMeter(ctx, X + (i % 2) * (colW + 50), y + 100 + Math.floor(i / 2) * 62, colW, r);
+    rpMeter(ctx, X + (i % 2) * (colW + 50), y + 100 + Math.floor(i / 2) * 68, colW, r);
   });
-  if(hasSkin){ ctx.strokeStyle = 'rgba(214,140,160,0.35)'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(X, y + 214); ctx.lineTo(X + CW, y + 214); ctx.stroke(); ctx.setLineDash([]); rpSkinStrip(ctx, X, y + 224, CW, result); }
+  if(hasSkin) rpSkinStrip(ctx, X, y + 232, CW, result);
   y += ph + 40;
   const wR = lips ? 142 : 188, wIn = lips ? 74 : 98, c1 = RP_W / 4 + 10, c2 = RP_W * 3 / 4 - 10, cy = y + 24 + wR;
   rpPill(ctx, c1, y, 'YOUR PERSONALIZED COLORS', `500 13px ${RP_SERIF}`, 20, 30);
@@ -10817,13 +10823,8 @@ document.addEventListener('click', (e) => {
 
 function renderDrainSection(result){
   const sec = document.getElementById('drainSection'); if(!sec) return;
-  const src = tryOnSource('season');
-  const cmp = document.getElementById('drainCompare'), cap = document.getElementById('drainCaption');
-  const pairs = drainPairs(result);
-  const ccSets = [{ label: 'Yours ✓', cols: pairs.map(q => q.l) }, { label: 'Drains you ✕', cols: pairs.map(q => q.r) }];
-  if(!src || pairs.length < 2 || !mountCircleCompare(cmp, ccSets, pairs.map(q => ({ a: q.l, b: q.r })), null)){ sec.style.display = 'none'; return; } // (the opposite palette below lives in this section too)
-  const { her, opp } = oppositeTiers(result);
-  cap.innerHTML = `${magnifierIcon()} Same hue · <strong>${[tierLabel(her, 'depth'), her.warmthBoth ? null : tierLabel(her, 'warmth'), tierLabel(her, 'chroma')].filter(Boolean).join(', ')}</strong> → <strong>${[opp.depth, opp.warmth, opp.chroma].filter(Boolean).join(', ')}</strong>${her.warmthBoth ? '<br>Warm or cool: <strong>both suit you</strong>' : ''}`;
+  const src = tryOnSource('season'), data = lastStyleGuideData;
+  if(!src || !data || !Array.isArray(data.clothing) || !data.clothing.length){ sec.style.display = 'none'; return; }
   sec.style.display = 'block';
 }
 
