@@ -551,7 +551,8 @@
   .cc-wheel{width:min(78vw,330px);margin:0 auto;position:relative;cursor:pointer;}
   .cc-wheel canvas{width:100%;height:auto;display:block;}
   .cc-metals{display:flex;justify-content:center;gap:16px;margin-top:8px;flex-wrap:wrap;}
-  .cc-metals span{display:flex;align-items:center;gap:7px;font-family:'Playfair Display',serif;font-size:18px;color:var(--rose-deep);}
+  .cc-metals span{display:flex;align-items:center;gap:7px;font-family:'Playfair Display',serif;font-size:18px;color:var(--rose-deep);cursor:pointer;border:1px solid rgba(150,51,60,.2);background:#fff;border-radius:999px;padding:3px 12px 3px 4px;}
+  .cc-metals span.on{border-color:var(--rose-deep);box-shadow:0 0 0 1px var(--rose-deep);}
   .cc-metals i{width:24px;height:24px;border-radius:50%;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.2);}
   .cc-cap{font-size:12.5px;color:var(--muted);margin-top:6px;min-height:17px;}
   .cc-cmp{position:relative;width:min(78vw,330px);margin:0 auto;aspect-ratio:1;touch-action:none;user-select:none;}
@@ -565,6 +566,11 @@
   .cc-btns button.ok{color:#2f7a52;}.cc-btns button.no{color:#b23a55;}
   .cc-btns button.on{background:var(--rose-deep);color:#fff;border-color:var(--rose-deep);}
   .cc-mlab{display:grid;grid-template-columns:1fr 1fr;min-height:22px;font-family:'Playfair Display',serif;font-size:18px;color:var(--rose-deep);margin-top:4px;}
+  .cc-mlab span{display:flex;justify-content:center;align-items:center;align-content:center;flex-wrap:wrap;gap:6px;}
+  .cc-metal{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(150,51,60,.2);background:#fff;border-radius:999px;padding:3px 10px 3px 4px;font:inherit;font-size:15px;color:var(--rose-deep);cursor:pointer;}
+  .cc-metal i{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);}
+  .cc-metal.on{border-color:var(--rose-deep);box-shadow:0 0 0 1px var(--rose-deep);}
+  .cc-cmp.single .cc-split{display:none;}
   .cc-strip{position:relative;margin:8px auto 0;width:min(86vw,380px);height:36px;touch-action:none;cursor:ew-resize;}
   .cc-strip-c{display:flex;height:22px;margin-top:7px;border-radius:999px;overflow:hidden;box-shadow:0 0 0 2px #fff,0 1px 5px rgba(0,0,0,.15);}
   .cc-strip-c i{flex:1;}.cc-strip-c i.m{flex:1.6;background-image:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,0) 60%)!important;}
@@ -1123,7 +1129,8 @@
   .sa-sw span{width:58px;height:58px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),0 2px 6px rgba(0,0,0,.12);}
   .sa-vs{font-family:'Playfair Display',serif;font-size:14px;color:var(--rose-deep);}
   .sa-verdict{text-align:center;font-size:13px;font-weight:700;color:var(--rose-deep);margin:4px 0 8px;}
-  .sa-eq{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:1px dashed rgba(150,51,60,.18);}
+  .sa-onote{text-align:center;font-size:13px;margin-top:6px;color:inherit;opacity:.85}
+.sa-eq{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:1px dashed rgba(150,51,60,.18);}
   .sa-eq>div{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;}
   .sa-cup{position:relative;width:40px;height:40px;border-radius:50%;overflow:hidden;background:#f1e7e5;box-shadow:inset 0 0 0 1.5px rgba(92,36,48,.25);display:block;}
   .sa-cups{display:flex;gap:3px;}
@@ -2716,7 +2723,7 @@ try{if(sessionStorage.getItem('fmbs_cover_done')){var c=document.getElementById(
           <div class="palette-guidance" id="drainCaption"></div>
 
           <div id="drainPalette" style="display:none;">
-            <div class="analysis-subhead second">Your Opposite Palette</div>
+            <div class="analysis-subhead second" id="drainPaletteTitle">Your Opposite Color Palette</div>
             <div class="dials-subtitle" id="drainPaletteSub"></div>
             <div class="tab-tryon" id="drainTryOn"></div>
             <div class="pc-guide drain-guide"><span>Tap a color to see how it drains you</span></div>
@@ -4243,7 +4250,8 @@ function skinAnalysisHtml(r){
   h += `<div class="sa-eq" aria-label="Olive means less red than usual for her depth and medium yellow">`
     + `<div>${cups('#d6455a', Math.max(redPct, 3))}${mark(lessRed)}<small>red ${redPct}%</small></div><b>+</b>`
     + `<div>${cups('#e3b23c', Math.max(yelPct, 3))}${mark(midYel)}<small>yellow ${yelPct}%</small></div><b>=</b>`
-    + `<div><span class="sa-cup" style="background:#a39a63"></span>${mark(lessRed && midYel)}<small>olive</small></div></div></div>`;
+    + `<div><span class="sa-cup" style="background:#a39a63"></span>${mark(lessRed && midYel)}<small>olive</small></div></div>`
+    + `<div class="sa-onote">${lessRed && midYel ? 'You might have an olive skin tone.' : 'You might not have an olive skin tone.'}</div></div>`;
   return h;
 }
 function oliveNoteHtml(r){
@@ -9371,6 +9379,7 @@ function rpSkinStrip(ctx, x, y, w, r){
   sgText(ctx, '=', e + 10, cupY + 4, { font: `500 14px ${RP_SERIF}`, color: RP_ROSE, align: 'center' });
   const oc = e + 22 + R; sgFillCircle(ctx, oc, cupY, R, '#a39a63'); mark(oc + R - 2, lessRed && midYel);
   sgText(ctx, 'olive', oc, cupY + R + 13, { font: `400 9.5px ${SG_WORKSANS}`, color: RP_SOFT, align: 'center' });
+  sgText(ctx, lessRed && midYel ? 'You might have an olive skin tone.' : 'You might not have an olive skin tone.', ex + eqW / 2, cupY + R + 30, { font: `italic 400 10.5px ${RP_SERIF}`, color: RP_ROSE, align: 'center' });
   return true;
 }
 function drawReportPages(){
@@ -10172,7 +10181,7 @@ function mountColorCircle(host, wheel, metals, scope){
   if(!host || !wheel || !wheel.length) return false;
   const face = ccFace(); if(!face) return false;
   metals = metals || [];
-  host.innerHTML = `<div class="cc"><div class="cc-wheel"><canvas width="560" height="560"></canvas></div>${metals.length ? `<div class="cc-metals">${metals.map(m => `<span><i style="background:radial-gradient(circle at 35% 30%, ${lightenHex(m.hex, 35)}, ${m.hex} 55%, ${darkenHex(m.hex, 25)})"></i>${escapeHtml(m.name)}</span>`).join('')}</div>` : ''}<div class="cc-cap">Tap a color below to see it all around you</div></div>`;
+  host.innerHTML = `<div class="cc"><div class="cc-wheel"><canvas width="560" height="560"></canvas></div>${metals.length ? `<div class="cc-metals">${metals.map(m => `<span role="button" tabindex="0" data-hex="${m.hex}"><i style="background:radial-gradient(circle at 35% 30%, ${lightenHex(m.hex, 35)}, ${m.hex} 55%, ${darkenHex(m.hex, 25)})"></i>${escapeHtml(m.name)}</span>`).join('')}</div>` : ''}<div class="cc-cap">Tap a color below to see it all around you</div></div>`;
   const cv = host.querySelector('canvas'), cx = cv.getContext('2d');
   let cur = null;
   const paint = () => {
@@ -10180,9 +10189,11 @@ function mountColorCircle(host, wheel, metals, scope){
     if(cur) ccSolid(cx, 560, cur, face, !!m); else ccWheel(cx, 560, wheel, face);
     const cap = host.querySelector('.cc-cap'); if(cap) cap.textContent = cur ? (m ? m.name : 'Tap again to see all your colors') : 'Tap a color below to see it all around you';
     if(scope) scope.querySelectorAll('.palette-chip').forEach(c => c.classList.toggle('on', !!cur && String(c.dataset.hex).toLowerCase() === cur));
+    host.querySelectorAll('.cc-metals span[data-hex]').forEach(c => c.classList.toggle('on', !!cur && String(c.dataset.hex).toLowerCase() === cur));
   };
   host._tocShow = hex => { const k = String(hex || '').toLowerCase(); cur = (cur === k) ? null : k; paint(); return true; };
   host.querySelector('.cc-wheel').addEventListener('click', () => { if(cur){ cur = null; paint(); } });
+  host.querySelectorAll('.cc-metals span[data-hex]').forEach(sp => sp.addEventListener('click', () => host._tocShow(sp.dataset.hex)));
   paint();
   return true;
 }
@@ -10196,22 +10207,37 @@ function mountCircleCompare(host, sets, pairs, metals){
     </div>`;
   const box = host.querySelector('.cc-cmp'), ca = box.querySelector('.ca').getContext('2d'), cb = box.querySelector('.cb').getContext('2d');
   const knob = host.querySelector('.cc-knob'), mlab = host.querySelectorAll('.cc-mlab span');
-  let other = 1;
+  let other = 1, single = -1;
+  const metalGrad = hx => `radial-gradient(circle at 35% 30%,${lightenHex(hx, 35)},${hx} 55%,${darkenHex(hx, 25)})`;
+  const chips = list => (list || []).map(m => `<button type="button" class="cc-metal" data-hex="${m.hex}"><i style="background:${metalGrad(m.hex)}"></i>${escapeHtml(m.name)}</button>`).join('');
+  const setMetals = () => { mlab[0].innerHTML = metals ? chips(metals.a) : ''; mlab[1].innerHTML = metals ? chips(metals.b) : ''; };
+  const setBtns = () => host.querySelectorAll('.cc-btns button').forEach(b => b.classList.toggle('on', single >= 0 ? +b.dataset.i === single : (+b.dataset.i === 0 || +b.dataset.i === other)));
   const drawAll = i => {
+    box.classList.remove('single'); single = -1;
     if(i) other = i;
     ccWheel(ca, 560, sets[0].cols, face); ccWheel(cb, 560, sets[other].cols, face);
-    host.querySelectorAll('.cc-btns button').forEach(b => b.classList.toggle('on', +b.dataset.i === 0 || +b.dataset.i === other));
-    knob.style.display = 'none';
-    mlab[0].textContent = metals ? metals.a : ''; mlab[1].textContent = metals ? metals.b : '';
+    setBtns(); knob.style.display = 'none'; setMetals();
   };
+  const drawOne = i => {
+    if(single === i){ drawAll(i || other); return; }
+    single = i; if(i) other = i; box.classList.add('single');
+    ccWheel(ca, 560, sets[i].cols, face); ccWheel(cb, 560, sets[i].cols, face);
+    setBtns(); knob.style.display = 'none'; setMetals();
+  };
+  host.querySelector('.cc-mlab').addEventListener('click', e => { const m = e.target.closest('.cc-metal'); if(!m) return;
+    if(m.classList.contains('on')){ drawAll(other); return; }
+    single = -2; box.classList.add('single'); setBtns(); knob.style.display = 'none';
+    ccSolid(ca, 560, m.dataset.hex, face, true); ccSolid(cb, 560, m.dataset.hex, face, true);
+    host.querySelectorAll('.cc-metal').forEach(x => x.classList.toggle('on', x === m)); });
   const drawPair = i => {
     const p = pairs[i]; if(!p) return;
     host.querySelectorAll('.cc-btns button').forEach(b => b.classList.remove('on'));
+    box.classList.remove('single'); single = -1;
     knob.style.display = ''; knob.style.left = ((i + 0.5) / pairs.length * 100) + '%';
     ccSolid(ca, 560, p.a, face, p.metal); ccSolid(cb, 560, p.b, face, p.metal);
     mlab[0].textContent = p.an || p.la || ''; mlab[1].textContent = p.bn || p.lb || '';
   };
-  host.querySelectorAll('.cc-btns button').forEach(b => b.addEventListener('click', () => drawAll(+b.dataset.i)));
+  host.querySelectorAll('.cc-btns button').forEach(b => b.addEventListener('click', () => drawOne(+b.dataset.i)));
   let split = 50, sdrag = false;
   const setSplit = v => { split = Math.max(0, Math.min(100, v)); box.querySelector('.cb').style.clipPath = `inset(0 0 0 ${split}%)`; box.querySelector('.cc-split').style.left = split + '%';
     const Ro = (280 - 10) / 560 * 100, Rf = (560 * 0.30 - 6) / 560 * 100, dx = split - 50;
@@ -10221,7 +10247,7 @@ function mountCircleCompare(host, sets, pairs, metals){
     { const g = box.querySelector('.cc-grip'); if(g) g.style.top = (50 + (outer + inner) / 2) + '%'; } // (2026-11-24) the hand sits on the lower half of the line, on the ring
     bb.style.top = (50 + inner) + '%'; bb.style.height = Math.max(0, outer - inner) + '%'; };
   const sAt = e => { const rr = box.getBoundingClientRect(); setSplit((e.clientX - rr.left) / rr.width * 100); };
-  const nearLine = e => { const rr = box.getBoundingClientRect(); return Math.abs((e.clientX - rr.left) - split / 100 * rr.width) < 28; };
+  const nearLine = e => { if(box.classList.contains('single')) return false; const rr = box.getBoundingClientRect(); return Math.abs((e.clientX - rr.left) - split / 100 * rr.width) < 28; };
   box.addEventListener('pointerdown', e => { if(!nearLine(e)) return; box.classList.add('dragged'); sdrag = true; box.setPointerCapture(e.pointerId); sAt(e); e.preventDefault(); });
   box.addEventListener('pointermove', e => { if(sdrag) sAt(e); else box.style.cursor = nearLine(e) ? 'ew-resize' : 'default'; });
   box.addEventListener('pointerup', () => { sdrag = false; });
@@ -10239,21 +10265,25 @@ function mountLipCircle(host, list){
   host.innerHTML = `<div class="cc cc-lip"><button type="button" class="cc-arrow l" aria-label="Previous shade">‹</button><div class="cc-wheel"><canvas width="560" height="560"></canvas></div><button type="button" class="cc-arrow r" aria-label="Next shade">›</button>
     <div class="cc-lname"></div><div class="cc-lbrand"></div><div class="cc-lsheer" hidden></div><div class="cc-ldots">${list.map((s, i) => `<button type="button" data-i="${i}" style="background:${s.hex}" aria-label="Shade ${i + 1}"></button>`).join('')}</div></div>`;
   const cx = host.querySelector('canvas').getContext('2d');
-  let i = 0;
-  const show = k => { i = (k + list.length) % list.length; const s = list[i];
+  let i = -1;
+  const showAll = () => { i = -1; ccWheel(cx, 560, list.map(s => s.hex), face);
+    host.querySelector('.cc-lname').textContent = 'Tap a shade to try it on'; host.querySelector('.cc-lbrand').textContent = '';
+    { const sh = host.querySelector('.cc-lsheer'); sh.hidden = true; sh.textContent = ''; }
+    host.querySelectorAll('.cc-ldots button').forEach(b => b.classList.remove('on')); };
+  const show = k => { if(k === i){ showAll(); return; } i = (k + list.length) % list.length; const s = list[i];
     ccSolid(cx, 560, s.hex, face, false);
     host.querySelector('.cc-lname').textContent = `${i + 1}. ${tocTitleCase(s.name)}`;
     host.querySelector('.cc-lbrand').textContent = brandLineDisplayPlain(splitBrandLine(s.brand_line));
     { const sh = host.querySelector('.cc-lsheer'); const on = isSheerShade(s); sh.hidden = !on; sh.textContent = on ? 'See-through formula: your natural lip color will change how it looks.' : ''; }
     host.querySelectorAll('.cc-ldots button').forEach((b, n) => b.classList.toggle('on', n === i)); };
   host._lipShow = k => show(k);
-  host.querySelector('.cc-arrow.l').addEventListener('click', () => show(i - 1));
-  host.querySelector('.cc-arrow.r').addEventListener('click', () => show(i + 1));
+  host.querySelector('.cc-arrow.l').addEventListener('click', () => show(i < 0 ? list.length - 1 : i - 1));
+  host.querySelector('.cc-arrow.r').addEventListener('click', () => show(i < 0 ? 0 : i + 1));
   host.querySelectorAll('.cc-ldots button').forEach(b => b.addEventListener('click', () => show(+b.dataset.i)));
   let x0 = null; const wh = host.querySelector('.cc-wheel');
   wh.addEventListener('pointerdown', e => { x0 = e.clientX; });
-  wh.addEventListener('pointerup', e => { if(x0 != null && Math.abs(e.clientX - x0) > 40) show(i + (e.clientX < x0 ? 1 : -1)); x0 = null; });
-  show(0);
+  wh.addEventListener('pointerup', e => { if(x0 != null && Math.abs(e.clientX - x0) > 40) show(i < 0 ? 0 : i + (e.clientX < x0 ? 1 : -1)); else if(x0 != null && i >= 0) showAll(); x0 = null; });
+  showAll();
   return true;
 }
 function mountTryOnCarousel(host, src, items, opts){
@@ -10711,6 +10741,7 @@ function renderDrainPalette(result){
   }
   const chips = list => list.map(hx => `<div class="palette-chip" data-hex="${hx}" role="button" tabindex="0" aria-label="Try this color on"><div class="palette-dot" style="background:${hx};"></div></div>`).join('');
   lastDrainColors = clothing.slice();
+  { const t = document.getElementById('drainPaletteTitle'); if(t) t.textContent = oppSeason ? `Your Opposite Color Palette: ${oppSeason}` : 'Your Opposite Color Palette'; } // (2026-11-30, per Nghi) name the season
   { const mine = new Set(((data.jewelry && data.jewelry.metals) || []).map(m => String(m.name).toLowerCase()));
     let metals = (((SEASON_STYLE_GUIDE[oppSeason] || {}).jewelry || {}).metals || []).filter(m => !mine.has(String(m.name).toLowerCase()));
     if(!metals.length) metals = want.warmth > 0
@@ -10789,7 +10820,8 @@ function renderDrainSection(result){
   const src = tryOnSource('season');
   const cmp = document.getElementById('drainCompare'), cap = document.getElementById('drainCaption');
   const pairs = drainPairs(result);
-  if(!src || pairs.length < 2 || !mountCompareSlider(cmp, src, pairs, 'Yours', 'Drains you')){ sec.style.display = 'none'; return; } // (the opposite palette below lives in this section too)
+  const ccSets = [{ label: 'Yours ✓', cols: pairs.map(q => q.l) }, { label: 'Drains you ✕', cols: pairs.map(q => q.r) }];
+  if(!src || pairs.length < 2 || !mountCircleCompare(cmp, ccSets, pairs.map(q => ({ a: q.l, b: q.r })), null)){ sec.style.display = 'none'; return; } // (the opposite palette below lives in this section too)
   const { her, opp } = oppositeTiers(result);
   cap.innerHTML = `${magnifierIcon()} Same hue · <strong>${[tierLabel(her, 'depth'), her.warmthBoth ? null : tierLabel(her, 'warmth'), tierLabel(her, 'chroma')].filter(Boolean).join(', ')}</strong> → <strong>${[opp.depth, opp.warmth, opp.chroma].filter(Boolean).join(', ')}</strong>${her.warmthBoth ? '<br>Warm or cool: <strong>both suit you</strong>' : ''}`;
   sec.style.display = 'block';
@@ -11525,11 +11557,11 @@ function renderTierCompare(){
   if(tierAxis === 'overall'){
     const { her: h2, opp } = oppositeTiers(result);
     const dr = herCols.map(hx => drainShift(hx, h2, opp));
-    sets = [{ label: 'Yours ✓', cols: herCols }, { label: 'Not yours ✕', cols: dr }];
+    sets = [{ label: 'Yours ✓', cols: herCols }, { label: 'Your far end ✕', cols: dr }];
     cpairs = herCols.map((hx, i) => ({ a: hx, b: dr[i] }));
     const mm = (data.jewelry && data.jewelry.metals) || [], dm = lastDrainMetals || [];
     for(let k = 0; k < Math.max(mm.length, dm.length); k++){ const x = mm[k] || mm[0], y = dm[k] || dm[0]; if(x && y) cpairs.push({ a: x.hex, b: y.hex, an: x.name, bn: y.name, metal: true }); }
-    const ok = mountCircleCompare(document.getElementById('runnerCompare'), sets, cpairs, { a: mm.map(m => m.name).join(' · '), b: dm.map(m => m.name).join(' · ') });
+    const ok = mountCircleCompare(document.getElementById('runnerCompare'), sets, cpairs, { a: mm, b: dm });
     if(!ok){ sec.style.display = 'none'; return; }
     document.getElementById('runnerCaption').innerHTML = `${magnifierIcon()} Your 28 colors and metals · <strong>vs the ones that drain you</strong>`;
     sec.style.display = 'block'; return;
@@ -11686,7 +11718,7 @@ const STEP_ICON = {
 function hasLipstickTier(){ try{ const pu = getPurchase(); if(pu && pu.tier === 'seasonShade') return true; }catch(e){}
   const bs = document.getElementById('brandSection'); return !!(bs && bs.style.display === 'block'); }
 function classSteps(){
-  const st = [['season', 'Season', 'resultCard'], ['why', 'Why', 'runnerSection'], ['colors', 'Colors', 'colorPaletteTitle'], ['skip', 'Colors to avoid', 'drainSection']]; // (2026-11-02) Why before Colors
+  const st = [['season', 'Season', 'resultCard'], ['why', 'Why', 'runnerSection'], ['colors', 'Your colors', 'colorPaletteTitle'], ['skip', 'Colors to avoid', 'drainSection']]; // (2026-11-02) Why before Colors
   if(hasLipstickTier()) st.push(['lips', 'Lipsticks', 'brandSection']);
   st.push(['save', 'Save', 'downloadBothBtn']);
   return st;
