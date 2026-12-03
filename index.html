@@ -2366,6 +2366,23 @@
   .toc.hearted-once .heart-hand{opacity:0;transition:opacity .4s;}
   @media (prefers-reduced-motion:reduce){.pcg-hand,.heart-hand{animation:none;}body:not(.chip-tried) .pal-panel.active .palette-swatch-row:first-of-type .palette-chip:first-child .palette-dot{animation:none;}}
   .cc-lsheer{font-size:11.5px;color:var(--muted);font-style:italic;text-align:center;margin-top:3px;}
+.sim-search{width:100%;max-width:460px;margin:0 auto 14px;}
+.sim-search-box{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid #e6c9cc;border-radius:999px;padding:10px 16px;color:#9b3a46;}
+.sim-search-box:focus-within{border-color:#9b3a46;box-shadow:0 0 0 3px rgba(155,58,70,.12);}
+.sim-search-box input{flex:1;border:0;outline:0;background:transparent;font:inherit;font-size:15px;color:#3a2a2c;min-width:0;}
+.sim-search-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;}
+.sim-search-list:empty{display:none;}
+.sim-hit{display:flex;align-items:center;gap:10px;text-align:left;background:#fff;border:1px solid #f0dfe1;border-radius:12px;padding:8px 12px;cursor:pointer;font:inherit;width:100%;}
+.sim-hit:hover,.sim-hit:focus{border-color:#9b3a46;outline:0;}
+.sim-hit i{flex:0 0 26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);}
+.sim-hit b{display:block;font-size:14px;color:#3a2a2c;font-weight:600;}
+.sim-hit small{display:block;font-size:12px;color:#8a7275;}
+.sim-none{font-size:13px;color:#8a7275;text-align:center;padding:6px;}
+.sim-search-or{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:12px;color:#8a7275;}
+.sim-search-or::before,.sim-search-or::after{content:"";flex:1;height:1px;background:#ead6d8;}
+.sim-source{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:14px;color:#3a2a2c;}
+.sim-source i{flex:0 0 28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);}
+.sim-source small{display:block;color:#8a7275;font-size:12px;}
 </style>
 </head>
 <body>
@@ -2842,6 +2859,12 @@ try{if(sessionStorage.getItem('fmbs_cover_done')){var c=document.getElementById(
 
     <div class="upload-stage" id="myShadeUploadStage" style="display:none;">
       <button type="button" class="link-btn" id="myShadeChangeModeBtn" style="margin-bottom:14px;">← Choose a different option</button>
+
+      <div class="sim-search" id="simSearch" style="display:none;">
+        <div class="sim-search-box"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="simSearchInput" placeholder="Search a shade: MAC Velvet Teddy" autocomplete="off" aria-label="Search a shade in our catalog"></div>
+        <div class="sim-search-list" id="simSearchList" role="listbox"></div>
+        <div class="sim-search-or"><span>not in our catalog? upload a swatch</span></div>
+      </div>
       <div class="myshade-photo-row">
         <div class="swatch-preview pickable" id="myShadeSwatchPreviewBox">
           <span class="placeholder" id="myShadeSwatchPlaceholder"><strong>Upload</strong> a clear, well-lit photo of the item: lipstick, blush, makeup, nail polish, clothing, jewelry or hair color.<span class="upload-choice-row ps-icons"><label class="ic-btn" for="myShadeFileInputCamera" title="Take a photo" aria-label="Take a photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.4-2.2h7.2L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.4" r="3.4"/></svg></label><label class="ic-btn" for="myShadeFileInputUpload" title="Upload a photo" aria-label="Upload a photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.6" cy="9.6" r="1.7"/><path d="m3.5 17 5-4.8 3.6 3.4 3-2.8 5.4 5"/></svg></label></span></span>
@@ -3520,6 +3543,22 @@ function clothingRgbDist(hexA, hexB){
   return Math.sqrt((ar - br) ** 2 + (ag - bg) ** 2 + (ab - bb) ** 2);
 }
 
+function colorSeasonKey(r){
+  if(!r) return '';
+  const best = r.shadeMatchSeason || r.season || '';
+  if(!r.isCombinedSeason || String(r.season || '').indexOf('/') < 0) return best;
+  const [a, b] = String(r.season).split('/').map(x => x.trim()), key = a + '/' + b;
+  if(!CLOTHING_SEASON_CONFIG[key]){
+    const avg = (A, B) => { if(!A || !B) return null; const o = {}; Object.keys(A).forEach(k => { o[k] = typeof A[k] === 'number' ? (A[k] + B[k]) / 2 : A[k]; }); return o; };
+    const cc = avg(CLOTHING_SEASON_CONFIG[a], CLOTHING_SEASON_CONFIG[b]), cen = avg(SEASON_LAB_CENTROIDS[a], SEASON_LAB_CENTROIDS[b]), tg = avg(SEASON_PALETTE_TARGET[a], SEASON_PALETTE_TARGET[b]);
+    if(!cc || !cen || !tg) return best;
+    if(CLOTHING_SEASON_CONFIG[a].wheel !== CLOTHING_SEASON_CONFIG[b].wheel){ // warm/cool split: her own warmth picks the wheel
+      const w = r.lab_temperature_b; cc.wheel = (w != null) ? (w >= cen.b ? 'warm' : 'cool') : CLOTHING_SEASON_CONFIG[best].wheel;
+    }
+    CLOTHING_SEASON_CONFIG[key] = cc; SEASON_LAB_CENTROIDS[key] = cen; SEASON_PALETTE_TARGET[key] = tg;
+  }
+  return key;
+}
 function computeClothingShaping(seasonName, deltas){
   const cfg = CLOTHING_SEASON_CONFIG[seasonName];
   if(!cfg) return null;
@@ -4045,9 +4084,11 @@ function shadeSimilarityPct(deltaE){
 
 const SIMILAR_SHADE_CATALOG = CATALOG_SHADES.map(s => ({ ...s, lab: rgbToLab({ r: s.r, g: s.g, b: s.b }) }));
 
+let simSourceShade = null;
 function findSimilarShades(rgb, topN = 3, group, keep){
   const pickedLab = rgbToLab(rgb);
   return SIMILAR_SHADE_CATALOG
+    .filter(s => !simSourceShade || !(s.name === simSourceShade.name && s.brand_line === simSourceShade.brand_line))
     .filter(s => !group || (group === 'mac') === s.brand_line.startsWith('mac::'))
     .filter(s => !keep || keep(s))
     .map(s => {
@@ -5552,6 +5593,7 @@ function applyMyShadeMode(){
     if(checkBtn) checkBtn.style.display = 'none';
     if(findSimilarBtn) findSimilarBtn.style.display = '';
   }
+  { const ss = document.getElementById('simSearch'); if(ss) ss.style.display = myShadeMode === 'similar' ? '' : 'none'; }
   renderMsRecall();
 }
 
@@ -6023,7 +6065,7 @@ function myShadeProfileTarget(profile, itemType){
       chromaHigh: Math.max(0, Math.min(1, (profile.avg_chroma + chromaHigh) / 80)),
     };
   }
-  const seasonTarget = SEASON_PALETTE_TARGET[profile.shadeMatchSeason];
+  const seasonTarget = SEASON_PALETTE_TARGET[colorSeasonKey(profile.colorSeason && profile.colorSeason.indexOf('/') > 0 ? { season: profile.colorSeason, isCombinedSeason: true, shadeMatchSeason: profile.shadeMatchSeason } : profile)] || SEASON_PALETTE_TARGET[profile.shadeMatchSeason];
   if(!seasonTarget) return null;
   const fallbackBase = {
     warmth: seasonTarget.warmth,
@@ -6140,7 +6182,7 @@ const LOOK_NAMES = { soft: 'Soft Look', natural: 'Natural', dramatic: 'Dramatic'
 
 function clothingPaletteFit(lab, profile){
   try{
-    const season = profile.shadeMatchSeason || profile.season, cen = SEASON_LAB_CENTROIDS[season];
+    const season = colorSeasonKey(profile.colorSeason && profile.colorSeason.indexOf('/') > 0 ? { season: profile.colorSeason, isCombinedSeason: true, shadeMatchSeason: profile.shadeMatchSeason, lab_temperature_b: profile.lab_temperature_b } : profile) || profile.season, cen = SEASON_LAB_CENTROIDS[season];
     const deltas = (cen && profile.lab_temperature_b != null && profile.depth_score != null && profile.avg_chroma != null)
       ? { deltaB: profile.lab_temperature_b - cen.b, deltaL: profile.depth_score - cen.depthL, deltaC: profile.avg_chroma - cen.chromaC } : {};
     const shaping = computeClothingShaping(season, deltas); if(!shaping) return null;
@@ -7367,6 +7409,11 @@ function renderSimilarShadeTab(){
   }
   const matches = (simBrandPick || simFinishPick) ? findSimilarShades(rgb, 10, null, s => { const p = splitBrandLine(s.brand_line); return (!simBrandPick || p.brandId === simBrandPick) && (!simLinePick || p.line === simLinePick) && (!simFinishPick || finishGroup(s) === simFinishPick); }) : macMatches;
   { const g = document.getElementById('myShadeTryOnCompare'); if(g && g.parentNode){ const old = g.parentNode.querySelector('.brand-pick-box.sim-pick'); if(old) old.remove(); g.parentNode.insertBefore(simBrandBoxEl(), g); } }
+  { const g = document.getElementById('myShadeTryOnCompare'); if(g && g.parentNode){ let n = document.getElementById('simSourceNote');
+      if(!simSourceShade){ if(n) n.remove(); }
+      else { if(!n){ n = document.createElement('div'); n.id = 'simSourceNote'; n.className = 'sim-source'; }
+        const b = g.parentNode.querySelector('.brand-pick-box.sim-pick'); g.parentNode.insertBefore(n, b || g);
+        n.innerHTML = `<i style="background:${simSourceShade.hex}"></i><div>Shades like <b>${escapeHtml(simShadeName(simSourceShade.name))}</b><small>${escapeHtml(brandLineDisplay(splitBrandLine(simSourceShade.brand_line)))}</small></div>`; } } }
   renderMyShadeTryOn('similar', hex, matches);
   renderLoveOrNot('similar', hex, matches);
   if(!matches.length){
@@ -7488,7 +7535,43 @@ myShadeCheckBtn.addEventListener('click', () => {
   });
 });
 
+function simShadeName(n){ n = String(n || ''); return n === n.toUpperCase() ? n.toLowerCase().replace(/(^|[\s(\-'.&\/])([a-z])/g, (m, a, c) => a + c.toUpperCase()).replace(/\bM·a·c/g, 'M·A·C') : n; }
+const simNorm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/m[·.]a[·.]c/g, 'mac').replace(/[·'’.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+let simIndex = null;
+function simSearch(q){
+  const words = simNorm(q).split(' ').filter(Boolean); if(!words.length) return [];
+  if(!simIndex) simIndex = SIMILAR_SHADE_CATALOG.map(sh => { const p = splitBrandLine(sh.brand_line);
+    return { sh, name: ' ' + simNorm(sh.name) + ' ', all: ' ' + simNorm([p.brand, p.brandId, p.line, sh.name].join(' ')) + ' ' }; });
+  const has = (hay, w) => hay.includes(' ' + w);
+  return simIndex.filter(x => words.every(w => has(x.all, w)))
+    .map(x => ({ x, sc: words.filter(w => has(x.name, w)).length * 10 - x.name.length / 50 }))
+    .sort((a, b) => b.sc - a.sc).slice(0, 8).map(o => o.x.sh);
+}
+(function(){
+  const inp = document.getElementById('simSearchInput'), list = document.getElementById('simSearchList'); if(!inp || !list) return;
+  let hits = [];
+  const draw = () => {
+    const q = inp.value.trim(); hits = q.length >= 2 ? simSearch(q) : [];
+    list.innerHTML = q.length < 2 ? '' : hits.length ? hits.map((sh, i) => `<button type="button" class="sim-hit" role="option" data-i="${i}"><i style="background:${sh.hex}"></i><span><b>${escapeHtml(simShadeName(sh.name))}</b><small>${escapeHtml(brandLineDisplay(splitBrandLine(sh.brand_line)))}</small></span></button>`).join('')
+      : `<div class="sim-none">Not in our catalog yet. Upload a swatch photo below.</div>`;
+  };
+  const pick = sh => {
+    simSourceShade = sh; myShadePickedRgb = { r: sh.r, g: sh.g, b: sh.b }; myShadeItemType = 'lipstick';
+    inp.value = ''; list.innerHTML = ''; inp.blur();
+    myShadeRunCheck('similar', rgb => {
+      const matches = findSimilarShades(rgb, 10);
+      renderSimilarShadeResults(rgb, matches.slice(0, 10), []);
+      sendToLiveSheet({ type: 'colorcheck_result', mode: 'similar_search', searched_shade: sh.name, searched_line: sh.brand_line,
+        matched_shade: matches[0] && matches[0].name, matched_shade_pct: matches[0] && matches[0].confidencePct, matched_shade_count: matches.length, checked_at: new Date().toISOString() });
+    });
+  };
+  inp.addEventListener('input', draw);
+  inp.addEventListener('keydown', e => { if(e.key === 'Enter' && hits[0]){ e.preventDefault(); pick(hits[0]); } });
+  list.addEventListener('click', e => { const b = e.target.closest('.sim-hit'); if(b) pick(hits[+b.dataset.i]); });
+})();
+
 if(myShadeFindSimilarBtn) myShadeFindSimilarBtn.addEventListener('click', () => {
+  simSourceShade = null;
   myShadeRunCheck('similar', (rgb) => {
     const matches = findSimilarShades(rgb, 10); // whole catalog; (2026-11-05, per Nghi) top 10
     renderSimilarShadeResults(rgb, matches.slice(0, 10), []); // 2026-10-31 merged list; 2026-11-05, per Nghi: top 10
@@ -8078,6 +8161,7 @@ function buildMyShadeProfilePayload(){
   return {
     season: result.season,
     shadeMatchSeason: result.shadeMatchSeason,
+    colorSeason: colorSeasonKey(result),
     family: result.family,
     undertone_descriptive: result.undertone_descriptive,
     depth_level: result.depth_level,
@@ -8471,7 +8555,7 @@ function renderConfidence(result){
     const [nameA, nameB] = (result.season || '').split('/');
     tier = 'split';
     label = 'Split match';
-    explain = `Your measured skin, eye, and eyebrow tones landed almost exactly between ${nameA || 'this season'} and ${nameB || 'a neighboring season'} — both are genuinely close fits, so we're matching your shades to ${result.shadeMatchSeason || 'the closer one'}.`;
+    explain = `Your measured skin, eye, and eyebrow tones landed almost exactly between ${nameA || 'this season'} and ${nameB || 'a neighboring season'} — both are genuinely close fits, so your colors and lipsticks are matched to both — a blend sitting right between them.`;
   } else if(result.isBorderline){
     tier = 'borderline';
     label = 'Close call';
@@ -8777,7 +8861,8 @@ function renderStyleGuide(result){
     return;
   }
 
-  const centroid = SEASON_LAB_CENTROIDS[seasonName];
+  const palSeason = colorSeasonKey(result) || seasonName;
+  const centroid = SEASON_LAB_CENTROIDS[palSeason];
   const hasRealDelta = !!(centroid && result.lab_temperature_b != null && result.depth_score != null && result.avg_chroma != null);
   let deltas = {};
   if(hasRealDelta){
@@ -8787,16 +8872,16 @@ function renderStyleGuide(result){
       deltaC: result.avg_chroma - centroid.chromaC,
     };
   }
-  const clothing = generateClothingPalette(seasonName, deltas);
-  const { blush, lipstick } = generateCheekLipPalettes(seasonName, deltas);
-  const hair = generateHairPalette(seasonName, deltas);
-  const eyebrow = generateEyebrowPalette(seasonName, deltas);
-  const { eyeshadow, eyeliner, mascara } = generateEyeMakeupPalettes(seasonName, deltas);
-  const bronzer = generateBronzerSwatch(seasonName, deltas);
-  const highlighter = generateHighlighterSwatch(seasonName, deltas, result);
+  const clothing = generateClothingPalette(palSeason, deltas);
+  const { blush, lipstick } = generateCheekLipPalettes(palSeason, deltas);
+  const hair = generateHairPalette(palSeason, deltas);
+  const eyebrow = generateEyebrowPalette(palSeason, deltas);
+  const { eyeshadow, eyeliner, mascara } = generateEyeMakeupPalettes(palSeason, deltas);
+  const bronzer = generateBronzerSwatch(palSeason, deltas);
+  const highlighter = generateHighlighterSwatch(palSeason, deltas, result);
   const ax = buildAxisPhrases(result);
 
-  renderPaletteDials(seasonName, result, centroid, deltas, hasRealDelta);
+  renderPaletteDials(palSeason, result, centroid, deltas, hasRealDelta);
 
   const swatchRowHtml = list => list.map(c => `
     <div class="palette-chip" data-hex="${c.hex}" role="button" tabindex="0" aria-label="Try this color on">
@@ -9468,7 +9553,7 @@ function drawReportPagesOnce(){
         c1 = RP_W / 4 + 10, c2 = RP_W * 3 / 4 - 10, cy = y + 24 + wR;
   rpPill(ctx, c1, y, 'YOUR PERSONALIZED COLORS', `500 13px ${RP_SERIF}`, 20, 30);
   const drain = (lastDrainColors || []).slice(0, 28);
-  if(drain.length) rpPill(ctx, c2, y, 'COLORS THAT DRAIN YOU', `500 13px ${RP_SERIF}`, 20, 30);
+  if(drain.length) rpPill(ctx, c2, y, 'YOUR OPPOSITE COLOR PALETTE', `500 13px ${RP_SERIF}`, 20, 30);
   rpWheel(ctx, c1, cy, wR, wIn, (data.clothing || []).slice(0, 28).map(c => c.hex), face, false);
   if(drain.length) rpWheel(ctx, c2, cy, wR, wIn, drain, face, false);
   rpMetalRow(ctx, c1, cy + wR + (lips ? 30 : 34), (data.jewelry && data.jewelry.metals) || [], false);
@@ -10755,7 +10840,7 @@ function renderDrainPalette(result){
   if(!data || !Array.isArray(data.clothing) || !data.clothing.length){ wrap.style.display = 'none'; return; }
   const { her, opp } = oppositeTiers(result);
   const uniq = list => { const seen = new Set(); return list.filter(hx => { const k = hx.toLowerCase(); if(seen.has(k)) return false; seen.add(k); return true; }); };
-  const mineName = (result && (result.shadeMatchSeason || result.season)) || '';
+  const mineName = colorSeasonKey(result);
   const herW = (SEASON_PALETTE_TARGET[mineName] || {}).warmth;
   const want = {
     warmth: opp.warmth === 'Warm' ? 0.6 : opp.warmth === 'Cool' ? -0.5 : (herW != null ? (herW >= 0 ? -0.5 : 0.6) : 0),
@@ -10763,7 +10848,7 @@ function renderDrainPalette(result){
     chroma: { Vivid: 0.92, Balanced: 0.55, Muted: 0.22 }[opp.chroma] != null ? { Vivid: 0.92, Balanced: 0.55, Muted: 0.22 }[opp.chroma] : 0.55,
   };
   let oppSeason = null, best = Infinity;
-  Object.entries(SEASON_PALETTE_TARGET).forEach(([n, t]) => { if(n === mineName) return;
+  Object.entries(SEASON_PALETTE_TARGET).forEach(([n, t]) => { if(n === mineName || n.indexOf('/') > 0 || mineName.split('/').includes(n)) return;
     const d = Math.hypot((t.warmth - want.warmth) * 1.2, (t.value - want.value) * 2, t.chroma - want.chroma); if(d < best){ best = d; oppSeason = n; } });
   let clothing = [], lips = [];
   try{
@@ -11595,7 +11680,11 @@ function renderTierCompare(){
     for(let k = 0; k < Math.max(mm.length, dm.length); k++){ const x = mm[k] || mm[0], y = dm[k] || dm[0]; if(x && y) cpairs.push({ a: x.hex, b: y.hex, an: x.name, bn: y.name, metal: true }); }
     const ok = mountCircleCompare(document.getElementById('runnerCompare'), sets, cpairs, { a: mm, b: dm });
     if(!ok){ sec.style.display = 'none'; return; }
-    document.getElementById('runnerCaption').innerHTML = `${magnifierIcon()} Your 28 colors and metals · <strong>vs the ones that drain you</strong>`;
+    const lw = v => String(v || '').trim().toLowerCase().replace(/-to-/g, ' to ');
+    const cl = lw(result && result.contrast_level), oppCon = /high/.test(cl) ? 'low' : 'high';
+    const mineTxt = [lw(result && result.undertone_descriptive) || lw(h2.warmth), lw(result && result.depth_level) + ' depth', lw(result && result.chroma_level), cl ? cl + ' contrast' : ''].filter(x => x && x.trim() !== 'depth').join(', ');
+    const farTxt = [opp.warmth ? lw(opp.warmth) : (h2.warmth === 'Warm' ? 'cooler' : 'warmer'), lw(opp.depth), lw(opp.chroma), oppCon + ' contrast'].join(', ');
+    document.getElementById('runnerCaption').innerHTML = `${magnifierIcon()} Yours: ${mineTxt} · <strong>vs ${farTxt}</strong>`;
     sec.style.display = 'block'; return;
   }
   const rights = both ? [otherSide] : others;
