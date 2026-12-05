@@ -1792,6 +1792,7 @@
   #myShadeResultPct .pay-blur-k svg{width:26px;height:26px;}
   #myShadeResultPct .pay-eye{font-size:40px;}
   .gn-q{min-width:44px;justify-content:center;font-family:'Playfair Display',serif;font-size:18px;font-weight:600;color:var(--rose-deep);cursor:pointer;}
+  #seasonReveal{display:none !important;}
   body:not(.res-locked) #resultCard.sr-locked > :not(.season-reveal){display:none !important;}
 
   body.res-locked #resultCard.sr-locked{display:flex;flex-direction:column;}
@@ -5593,7 +5594,7 @@ function applyMyShadeMode(){
     if(checkBtn) checkBtn.style.display = 'none';
     if(findSimilarBtn) findSimilarBtn.style.display = '';
   }
-  { const ss = document.getElementById('simSearch'); if(ss) ss.style.display = myShadeMode === 'similar' ? '' : 'none'; }
+  { const ss = document.getElementById('simSearch'); if(ss) ss.style.display = (myShadeMode === 'similar' || myShadeMode === 'profile') ? '' : 'none'; /* (2026-12-05) search in Check My Shade too */ }
   renderMsRecall();
 }
 
@@ -7272,6 +7273,11 @@ function renderMyShadeResult(rgb, pct, scored){
   { const sp = document.querySelector('.brand-pick-box.sim-pick'); if(sp) sp.remove(); } // Find Similar's brand picker is not part of a fit check
   const hex = '#' + [rgb.r, rgb.g, rgb.b].map(v => v.toString(16).padStart(2,'0')).join('');
   document.getElementById('myShadeResultSwatch').style.background = hex;
+  { const sw = document.getElementById('myShadeResultSwatch'); let n = document.getElementById('chkSourceNote'); // (2026-12-05) which catalog shade she searched
+    if(!chkSourceShade){ if(n) n.remove(); }
+    else { if(!n){ n = document.createElement('div'); n.id = 'chkSourceNote'; n.className = 'sim-source'; n.style.justifyContent = 'center'; sw.parentNode.insertBefore(n, sw.nextSibling); }
+      n.innerHTML = `<div style="text-align:center"><b>${escapeHtml(simShadeName(chkSourceShade.name))}</b><small>${escapeHtml(brandLineDisplay(splitBrandLine(chkSourceShade.brand_line)))}</small></div>`; }
+    chkSourceShade = null; }
   const pctEl = document.getElementById('myShadeResultPct');
   pctEl.textContent = pct + '%';
   if(payLockedInfo()) pctEl.innerHTML = payBlurHtml('88', 'Unlock your pass to see how well this color suits you.') + '<span class="pct-unit">% match</span>'; // (2026-11-02) only the number is hidden
@@ -7537,7 +7543,7 @@ myShadeCheckBtn.addEventListener('click', () => {
 
 function simShadeName(n){ n = String(n || ''); return n === n.toUpperCase() ? n.toLowerCase().replace(/(^|[\s(\-'.&\/])([a-z])/g, (m, a, c) => a + c.toUpperCase()).replace(/\bM·a·c/g, 'M·A·C') : n; }
 const simNorm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/m[·.]a[·.]c/g, 'mac').replace(/[·'’.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-let simIndex = null;
+let simIndex = null, chkSourceShade = null;
 function simSearch(q){
   const words = simNorm(q).split(' ').filter(Boolean); if(!words.length) return [];
   if(!simIndex) simIndex = SIMILAR_SHADE_CATALOG.map(sh => { const p = splitBrandLine(sh.brand_line);
@@ -7556,6 +7562,11 @@ function simSearch(q){
       : `<div class="sim-none">Not in our catalog yet. Upload a swatch photo below.</div>`;
   };
   const pick = sh => {
+    if(myShadeMode !== 'similar'){ // (2026-12-05, per Nghi) Check My Shade: "is MAC Ruby Woo my shade?" straight from the catalog
+      simSourceShade = null; myShadePickedRgb = { r: sh.r, g: sh.g, b: sh.b }; myShadeItemType = 'lipstick'; chkSourceShade = sh;
+      inp.value = ''; list.innerHTML = ''; inp.blur();
+      myShadeCheckBtn.disabled = false; myShadeCheckBtn.click(); return;
+    }
     simSourceShade = sh; myShadePickedRgb = { r: sh.r, g: sh.g, b: sh.b }; myShadeItemType = 'lipstick';
     inp.value = ''; list.innerHTML = ''; inp.blur();
     myShadeRunCheck('similar', rgb => {
@@ -7927,7 +7938,7 @@ analyzeBtn.addEventListener('click', async () => {
         renderSeasonResult(freeResult, { skipDebugHistory: true, forceShadeAccess: wantsLips });
         maskLockedResults();
         readingOk = true;
-        { const rc = document.getElementById('resultCard'); if(rc){ rc.classList.add('show', 'sr-locked'); document.body.classList.add('sr-hold'); const rb = document.getElementById('seasonReveal'); if(rb) rb.setAttribute('aria-label', 'Your reading is ready. Tap to unbox.'); setTimeout(() => { if(!gpOpen) rc.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 200); } } // (2026-11-24, per Nghi) keep the gift box: it opens free
+        { const rc = document.getElementById('resultCard'); if(rc){ rc.classList.add('show'); /* (2026-12-05, per Nghi) no gift box: the season shows right away */ const rb = document.getElementById('seasonReveal'); if(rb) rb.setAttribute('aria-label', 'Your reading is ready. Tap to unbox.'); setTimeout(() => { if(!gpOpen) rc.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 200); } } // (2026-11-24, per Nghi) keep the gift box: it opens free
         stopResultLock(); setPhotoLock(false); preflightCache = null; // (2026-11-25) all free: nothing to unlock
       }catch(e){ console.error('[Free reading] render failed', e); }
       return; // the finally block below hides the loading state and re-enables the button
@@ -11353,7 +11364,7 @@ document.addEventListener('keydown', (e) => {
 
 function fmbsAfterSeasonResult(result, fresh){
   stopThisOrThat();
-  if(fresh){ const rcl = document.getElementById('resultCard'); if(rcl){ rcl.classList.add('sr-locked'); document.body.classList.add('sr-hold'); } }
+  { const rcl = document.getElementById('resultCard'); if(rcl) rcl.classList.remove('sr-locked', 'sr-prepay'); document.body.classList.remove('sr-hold'); if(fresh && result) setTimeout(() => { try{ renderGuessNote(result); }catch(e){} }, 0); }
   if(fresh){ for(const k in heartCounts) delete heartCounts[k]; for(const k in heartItems) delete heartItems[k]; favOrder.length = 0; document.body.classList.remove('hearted'); document.querySelectorAll('.heart-hint').forEach(h => h.classList.remove('done')); renderFavs(); }
   renderTotNote(result);
   const why = document.getElementById('paletteWhy');
