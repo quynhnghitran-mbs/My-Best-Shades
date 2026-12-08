@@ -4489,7 +4489,7 @@ function lookCandidates(customerLab, seasonFamily, look, warmExtra, pool){
 function lipCtxFromLab(lab, chromaLevel, contrastLevel, family){
   const depthL = lab.depthAvg != null ? lab.depthAvg : lab.L, chromaC = lab.chromaAvg != null ? lab.chromaAvg : lab.C;
   const rule = CONTRAST_LIPSTICK_RULES[contrastLipstickGroup(contrastLevel, chromaLevel, depthL, chromaC, lab.b)] || null;
-  return { lab, rule, depthL, chromaC, cool: /Summer|Winter/.test(family || '') };
+  return { lab, rule, depthL, chromaC, cool: /Summer|Winter/.test(family || ''), r: (typeof LOOK_RESULT !== 'undefined' && LOOK_RESULT) || currentSeasonResult };
 }
 let LOOK_RESULT = null;
 function bestShadeLooks(customerLab, chromaLevel, contrastLevel, seasonFamily, pool = CATALOG_SHADES){
@@ -4524,8 +4524,8 @@ function bestShadeLooks(customerLab, chromaLevel, contrastLevel, seasonFamily, p
     picked = usable.filter(s => st.w.includes(classifyShadeTemp4(s.temperature_b)) && st.d.includes(classifyDepthZone(s.lightness_L)) && st.c.includes(classifyShadeChroma(s.chroma_C)));
     if(picked.length >= need) break;
   }
-  picked = picked.map(s => ({ s, dist: Math.hypot(WARMTH_RANK_WEIGHT * (s.temperature_b - tB), DEPTH_RANK_WEIGHT * depthGap(s.lightness_L), CHROMA_RANK_WEIGHT * (s.chroma_C - tC)) }))
-    .sort((x, y) => x.dist - y.dist).slice(0, need);
+  picked = picked.map(s => ({ s, pct: lipUnionScore(ctx, s.lightness_L, s.temperature_b, s.chroma_C).pct, dist: Math.hypot(WARMTH_RANK_WEIGHT * (s.temperature_b - tB), DEPTH_RANK_WEIGHT * depthGap(s.lightness_L), CHROMA_RANK_WEIGHT * (s.chroma_C - tC)) }))
+    .sort((x, y) => (y.pct >= 90) - (x.pct >= 90) || x.dist - y.dist).slice(0, need); // (2026-12-08) shades inside her range first
   const sd = a => { const m = a.reduce((t, v) => t + v, 0) / (a.length || 1); return Math.sqrt(a.reduce((t, v) => t + (v - m) * (v - m), 0) / (a.length || 1)); };
   const byDepth = sd(picked.map(x => x.s.lightness_L)) > sd(picked.map(x => x.s.chroma_C));
   picked.sort((x, y) => byDepth ? (y.s.lightness_L - x.s.lightness_L) : ((x.s.chroma_C + extra(x.s.lightness_L)) - (y.s.chroma_C + extra(y.s.lightness_L))));
@@ -4538,7 +4538,7 @@ function bestShadeLooks(customerLab, chromaLevel, contrastLevel, seasonFamily, p
     looks[look] = picked.slice(cut[look][0], cut[look][1]).map(({ s, dist }) => {
       const sc = lipUnionScore(ctx, s.lightness_L, s.temperature_b, s.chroma_C);
       const target = { L: Math.min(bd.dHi, Math.max(bd.dLo, s.lightness_L)), b: bd.b, rangeLow: bd.lo, rangeHigh: bd.hi, chromaAvg: ctx.chromaC };
-      return { ...s, look, confidencePct: Math.max(sc.pct, Math.min(98, shadeConfidencePct(dist))), dist, depthDelta: ctx.depthL - s.lightness_L, whyExplanation: shadeWhyExplanation(target, s) };
+      return { ...s, look, confidencePct: sc.pct, dist, depthDelta: ctx.depthL - s.lightness_L, whyExplanation: shadeWhyExplanation(target, s) };
     }).sort((x, y) => y.confidencePct - x.confidencePct || x.dist - y.dist);
   });
   return looks;
@@ -6143,14 +6143,39 @@ function lipstickLookScore(shade){
   if(hit) return { pct: sc.pct, look: hit.look, band: sc.ub };
   return { pct: sc.pct, look: sc.ub.fits[0] || sc.ub.nearest, band: sc.ub };
 }
+const LIP_RANGE_EXTRA = { warmth: 3 }; // depth/chroma reach comes from her contrast (herLipRange)
+function herLipRange(r){
+  let her = null; try{ her = herTiers(r); }catch(e){}
+  if(!her) return null;
+  const E = LIP_RANGE_EXTRA, N0 = 20.2, N1 = 25.8, MID = SHADE_NEUTRAL_MID;
+  const wl = (her.warmthBoth || her.warmthLabel === 'Neutral') ? 'Neutral' : her.warmthLabel;
+  const W = { 'Neutral': [N0 - E.warmth / 2, N1 + E.warmth / 2], 'Warm-neutral': [N0, N1 + E.warmth], 'Cool-neutral': [N0 - E.warmth, N1],
+    'Warm': [MID, 100], 'Cool': [-100, MID] }[wl] || (her.warmth === 'Warm' ? [MID, 100] : [-100, MID]);
+  const CW = ['Low', 'Medium', 'High'], cw = String((r && r.contrast_level) || 'Medium').split(/-to-|-|\s+/).map(w => CW.indexOf(w[0] ? w[0].toUpperCase() + w.slice(1).toLowerCase() : '')).filter(i => i >= 0);
+  const ci = cw.length ? cw.reduce((t, i) => t + i, 0) / cw.length : 1, ex = 3 + 2.5 * ci, bold = ci >= 1.5;
+  const span = (lbl, Z, boldUp) => {
+    const t = tierWords(lbl).filter(w => Z[w]); if(!t.length) return null;
+    let [lo, hi] = Z[t[0]];
+    if(t[1]){ const [a, z] = Z[t[1]]; if(a >= hi) hi = Math.min(z, hi + ex); else if(z <= lo) lo = Math.max(a, lo - ex); }
+    if(bold){ if(boldUp) hi = Math.max(hi, Math.min(Z[t[0]][1] + ex, 150)); else lo = Math.min(lo, Math.max(Z[t[0]][0] - ex, 0)); }
+    return [lo, hi];
+  };
+  const D = span(her.depthLabel, { Deep: [0, DEPTH_ZONE_LOW], Medium: [DEPTH_ZONE_LOW, DEPTH_ZONE_HIGH], Light: [DEPTH_ZONE_HIGH, 100] }, false); // bold = deeper (lower L*)
+  const C = span(her.chromaLabel, { Muted: [0, SHADE_CHROMA_LOW], Balanced: [SHADE_CHROMA_LOW, SHADE_CHROMA_HIGH], Vivid: [SHADE_CHROMA_HIGH, 150] }, true); // bold = more vivid
+  return { bLo: W[0], bHi: W[1], D, C, farBelow: wl === 'Warm' ? N0 : null, farAbove: wl === 'Cool' ? N1 : null };
+}
 function lipBands(ctx){
   if(ctx._bands) return ctx._bands;
   const looks = ['soft', 'natural', 'dramatic'].map(k => lipLookBand(ctx, k));
   const bs = looks.map(x => x.b);
-  const bLo = ctx.cool ? -100 : Math.min(Math.min(...bs) - 4, 20.2);
-  const bHi = ctx.cool ? Math.max(Math.max(...bs) + 4, 25.8) : 100;
-  return (ctx._bands = { looks, bLo, bHi, dLo: Math.min(...looks.map(x => x.dLo)), dHi: Math.max(...looks.map(x => x.dHi)),
-    lo: Math.min(...looks.map(x => x.lo)), hi: Math.max(...looks.map(x => x.hi)) });
+  let bLo = ctx.cool ? -100 : Math.min(Math.min(...bs) - 4, 20.2);
+  let bHi = ctx.cool ? Math.max(Math.max(...bs) + 4, 25.8) : 100;
+  let dLo = Math.min(...looks.map(x => x.dLo)), dHi = Math.max(...looks.map(x => x.dHi)), lo = Math.min(...looks.map(x => x.lo)), hi = Math.max(...looks.map(x => x.hi));
+  let farBelow = null, farAbove = null;
+  const hr = ctx.r ? herLipRange(ctx.r) : null;
+  if(hr){ bLo = hr.bLo; bHi = hr.bHi; farBelow = hr.farBelow; farAbove = hr.farAbove;
+    if(hr.D){ dLo = hr.D[0]; dHi = hr.D[1]; } if(hr.C){ lo = hr.C[0]; hi = hr.C[1]; } }
+  return (ctx._bands = { looks, bLo, bHi, dLo, dHi, lo, hi, farBelow, farAbove });
 }
 function lipUnionBand(ctx, L, C){
   const B = lipBands(ctx), M = MYSHADE_BAND_MARGIN;
@@ -6159,13 +6184,20 @@ function lipUnionBand(ctx, L, C){
   const nearest = B.looks.map(x => ({ k: x.look, d: Math.hypot(outside(C, x.lo, x.hi), outside(L, x.dLo, x.dHi)) })).sort((x, y) => x.d - y.d)[0].k;
   return { look: 'all', b: ctx.cool ? B.bHi : B.bLo, bLo: B.bLo, bHi: B.bHi, dLo: B.dLo, dHi: B.dHi, lo: B.lo, hi: B.hi, fits, nearest, cool: ctx.cool, looks: B.looks };
 }
+function axisRulePct(overs){
+  const M = MYSHADE_BAND_MARGIN, o = overs.map(v => Math.max(0, +v || 0));
+  const off = o.filter(v => v > M), soft = o.filter(v => v > 0 && v <= M).length;
+  const step = Math.round(off.reduce((t, v) => t + (v - M), 0));
+  const [top, floor] = off.length === 0 ? [100, 91] : off.length === 1 ? [89, 70] : off.length === 2 ? [69, 50] : [49, 10];
+  return Math.max(floor, Math.min(top, top - step - 3 * soft));
+}
 function lipUnionScore(ctx, L, b, C){
   const ub = lipUnionBand(ctx, L, C), M = MYSHADE_BAND_MARGIN;
   const outside = (x, a, z) => x < a ? a - x : (x > z ? x - z : 0);
   const dist = Math.hypot(WARMTH_RANK_WEIGHT * outside(b, ub.bLo, ub.bHi), DEPTH_RANK_WEIGHT * outside(L, ub.dLo, ub.dHi), CHROMA_RANK_WEIGHT * outside(C, ub.lo, ub.hi));
-  let pct = shadeConfidencePct(dist);
-  const cross = ctx.cool ? b - ub.bHi : ub.bLo - b;
-  if(cross > M) pct = Math.min(pct, Math.max(40, 69 - Math.round((cross - M) * 0.875)));
+  const ow = outside(b, ub.bLo, ub.bHi), B = lipBands(ctx);
+  const far = (B.farBelow != null && b < B.farBelow - M) || (B.farAbove != null && b > B.farAbove + M); // her far-end warmth: 2 axes
+  const pct = axisRulePct([ow, outside(L, ub.dLo, ub.dHi), outside(C, ub.lo, ub.hi)].concat(far ? [ow] : []));
   return { pct, dist, ub };
 }
 function lipLookReasons(lab, bd){
@@ -6198,7 +6230,7 @@ function clothingPaletteFit(lab, profile){
         bLo: Math.min(A.b, B.b) - 6, bHi: Math.max(A.b, B.b) + 6, hue: hueOf({ a: A.a + B.a, b: A.b + B.b }), C: (A.C + B.C) / 2 };
       let dh = ((h0 - fam.hue + 540) % 360) - 180;
       const dH = 2 * Math.sqrt(Math.max(0, lab.C * fam.C)) * Math.sin(Math.abs(dh) * Math.PI / 360);
-      const gH = Math.max(0, dH - 6), gL = out(lab.L, fam.dLo, fam.dHi), gC = out(lab.C, fam.lo, fam.hi);
+      const gH = Math.max(0, Math.abs(dh) - 15) * 0.5 * Math.min(1, Math.min(lab.C, fam.C) / 15) + 0 * dH, gL = out(lab.L, fam.dLo, fam.dHi), gC = out(lab.C, fam.lo, fam.hi);
       const dist = Math.hypot(gH, gL, gC);
       if(!best || dist < best.dist) best = { fam, dist, gH, gL, gC, dh };
     });
@@ -6212,9 +6244,7 @@ function clothingPaletteFit(lab, profile){
     else if(lab.L > f.dHi + M) reasons.push({ read: 'light', towards: 'deeper', over: best.gL });
     if(lab.C < f.lo - M) reasons.push({ read: 'muted', towards: 'richer, more saturated', over: best.gC });
     else if(lab.C > f.hi + M) reasons.push({ read: 'vivid', towards: 'more muted', over: best.gC });
-    let pct = Math.min(98, shadeConfidencePct(best.dist));
-    const over = reasons.reduce((t, r) => t + Math.max(0, r.over - M), 0), step = Math.round(over * 0.875);
-    if(reasons.length >= 2) pct = Math.min(pct, Math.max(40, 69 - step)); else if(reasons.length === 1) pct = Math.min(pct, Math.max(70, 79 - step));
+    const pct = axisRulePct([best.gH, best.gL, best.gC]);
     return { pct, reasons, band: f };
   }catch(e){ return null; }
 }
@@ -6253,11 +6283,8 @@ function scoreColorForProfile(rgb, profile, itemType){
   let pct = Math.max(15, Math.min(98, Math.round(100 * Math.exp(-dist/MYSHADE_DECAY_K))));
   const misses = myShadeBandMisses(axes.lab, target, profile, itemType);
   if(misses != null && misses > 0){
-    const over = (myShadeBandMisses.last || []).reduce((t, r) => t + Math.max(0, (r.over || 0) - MYSHADE_BAND_MARGIN), 0);
-    const step = Math.round(over * 0.875);
-    if(misses >= 2) pct = Math.min(pct, Math.max(40, 69 - step));
-    else pct = Math.min(pct, Math.max(70, 79 - step));
   }
+  if(misses != null) pct = axisRulePct(myShadeBandMisses.overs || []); // (2026-12-08) the one % rule
   if(itemType === 'lipstick' || itemType == null){
     const lab0 = axes.lab, ls = lipstickLookScore({ lightness_L: lab0.L, temperature_b: lab0.b, chroma_C: lab0.C });
     if(ls){ // (2026-11-05) the same % as her best lipstick matches
@@ -6265,7 +6292,7 @@ function scoreColorForProfile(rgb, profile, itemType){
       return { pct: ls.pct, dist, axes, exposureAdjustedValue: adjustedValue, target: { ...target, lookBand: ls.band }, itemChromaLabel, paletteMisses: why.length, paletteReasons: why, look: ls.look };
     }
   }
-  if(itemType === 'clothing'){
+  if(itemType === 'clothing' || itemType === 'nailPolish'){ // (2026-12-08, per Nghi) nail polish = any hue (nudes, greens, blues...): compared with her palette like clothing
     const pf = clothingPaletteFit(axes.lab, profile);
     if(pf) return { pct: pf.pct, dist, axes, exposureAdjustedValue: adjustedValue, target: { ...target, paletteBand: pf.band }, itemChromaLabel, paletteMisses: pf.reasons.length, paletteReasons: pf.reasons };
   }
@@ -6284,17 +6311,20 @@ function myShadeChromaRange(target){
   return { from: target.chromaLow * 80 * (1 - soft), to: target.noCeiling ? Infinity : target.chromaHigh * 80 * (1 + soft) };
 }
 function myShadeBandMisses(lab, target, profile, itemType){
-  myShadeBandMisses.last = [];
+  myShadeBandMisses.last = []; myShadeBandMisses.overs = [];
+  const ovs = myShadeBandMisses.overs, outR = (x, a, z) => x < a ? a - x : (x > z ? x - z : 0);
   if(!lab || !target || !['lipstick', 'blush', 'eyeshadow', 'nailPolish', undefined, null].includes(itemType)) return null;
   let her = null; try{ her = herTiers(profile); }catch(e){ her = null; }
   const M = MYSHADE_BAND_MARGIN, reasons = [];
   if(target.warmth != null && !(her && her.warmthBoth)){
     const t = target.warmth * 50, m = MYSHADE_AXIS_MIN_DELTA * 50;
+    ovs.push(outR(lab.b, t - m, t + m));
     if(lab.b < t - m - M) reasons.push({ read: 'cool', towards: 'warmer', over: (t - m) - lab.b });
     else if(lab.b > t + m + M) reasons.push({ read: 'warm', towards: 'cooler', over: lab.b - (t + m) });
   }
   if(target.hasDepth && target.value != null){
     const dr = myShadeDepthRange(target);
+    ovs.push(outR(lab.L, dr.from, dr.to));
     if(lab.L < dr.from - M) reasons.push({ read: 'deep', towards: 'lighter', over: dr.from - lab.L });
     else if(lab.L > dr.to + M) reasons.push({ read: 'light', towards: 'deeper', over: lab.L - dr.to });
   }
@@ -6304,6 +6334,7 @@ function myShadeBandMisses(lab, target, profile, itemType){
     if(cr){ lo = cr.from; hi = cr.to; }
     else if(target.chroma != null){ lo = target.chroma * 80 - 4; hi = target.chroma * 80 + 4; }
     if(lo != null){
+      ovs.push(outR(lab.C, lo, hi));
       if(lab.C < lo - M) reasons.push({ read: 'muted', towards: 'richer, more saturated', over: lo - lab.C });
       else if(lab.C > hi + M) reasons.push({ read: 'vivid', towards: 'more muted', over: lab.C - hi });
     }
@@ -7288,24 +7319,24 @@ function renderMyShadeResult(rgb, pct, scored){
   if(tabsElReset){ tabsElReset.innerHTML = ''; tabsElReset.style.display = 'none'; }
 
   let tier, label, headline;
-  if(pct >= 80){
+  if(pct >= 90){
     tier = 'great'; label = 'Your shade';
     headline = "This is <strong>one of your best colors</strong> — it works with your natural warmth, depth, and chroma. Wear it with confidence.";
   } else if(pct >= 70){
     tier = 'good'; label = 'Good match';
     headline = "This <strong>flatters you</strong> — a safe, wearable choice that sits comfortably with your natural coloring.";
-  } else if(pct >= 40){
-    tier = 'borderline'; label = 'Borderline';
-    headline = "<strong>Wearable, but not your strongest color</strong> — it may read a little flat, heavy, or washed-out against your natural coloring.";
+  } else if(pct >= 50){
+    tier = 'borderline'; label = 'Not yours';
+    headline = "<strong>Not your color</strong> — it may read a little flat, heavy, or washed-out against your natural coloring.";
   } else {
     tier = 'off'; label = 'Not your shade';
     headline = "This color <strong>tends to fight your natural coloring</strong> rather than flatter it — it may wash you out or clash more than complement.";
   }
   const cat = (scored && scored.axes && scored.axes.lab) ? myShadeItemCategory(scored.axes.lab, myShadeItemType) : null;
   let explain = headline;
-  const lookFits = (scored && scored.target && scored.target.lookBand && scored.target.lookBand.look === 'all') ? scored.target.lookBand.fits : null;
+  const lookFits = (myShadeItemType !== 'nailPolish' && scored && scored.target && scored.target.lookBand && scored.target.lookBand.look === 'all') ? scored.target.lookBand.fits : null;
   if(scored && scored.axes && scored.target){
-    if(pct >= 80){
+    if(pct >= 90){
       explain += ` ${myShadeComplimentLine(tier, cat)}`;
     } else if(scored.paletteReasons && scored.paletteReasons.length){
       const r = scored.paletteReasons;
@@ -10162,6 +10193,7 @@ function showBestShadeMatches(result){
   currentShadeLooks = bestShadeLooks(currentCustomerLab, result.chroma_level, result.contrast_level, result.family);
   shadeLookArgs = [currentCustomerLab, result.chroma_level, result.contrast_level, result.family];
   shadeFilterCache = {}; shadeTabClicked = false;
+  try{ [currentBestMatches, ...['soft', 'natural', 'dramatic'].map(k => (currentShadeLooks || {})[k])].forEach(list => (list || []).forEach(sh => { const ls = lipstickLookScore(sh); if(ls && ls.pct != null) sh.confidencePct = ls.pct; })); }catch(e){}
   renderShadeMatches(currentShadeLooks);
 }
 
