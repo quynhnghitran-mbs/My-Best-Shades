@@ -937,6 +937,17 @@
   .axis-bar-target{position:absolute;top:-3px;bottom:-3px;border-radius:5px;background:rgba(214,51,108,0.20);border:1.5px solid rgba(214,51,108,0.75);}
   .axis-bar-target.tick{width:0;border-width:0 0 0 2px;border-radius:0;background:none;}
   .axis-bar-dot{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 0 1.5px var(--rose-deep),0 2px 6px rgba(58,31,34,0.3);}
+  .axis-bar-dot.sm{width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-width:1.5px;box-shadow:0 0 0 1px rgba(58,31,34,.35);}
+  .pick-bars{width:100%;max-width:460px;margin:4px 0 12px;}
+  .cc-lbars{width:100%;max-width:420px;margin:12px auto 4px;text-align:left;}
+  .pick-bars-key{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;}
+  .pick-bars-key i{display:inline-block;width:18px;height:10px;border-radius:4px;background:#C77A86;border:2px solid #fff;box-shadow:0 0 0 1px rgba(58,31,34,.45);}
+  .pb-track{height:14px;border-radius:7px;}
+  .pb-range{position:absolute;top:-4px;bottom:-4px;border-radius:6px;border:2.5px solid #fff;box-shadow:0 0 0 1px rgba(58,31,34,.45),inset 0 0 0 1px rgba(58,31,34,.25);}
+  .pick-bars .axis-bar.pb{margin-bottom:2px;}
+  .pb-ok{color:#2E8B57;font-size:15px;}
+  .pb-no{color:#B3261E;font-size:15px;}
+  .pick-bars-key b{display:inline-block;width:10px;height:10px;border-radius:50%;background:#B0504F;margin-left:8px;}
   .axis-bar-ticks{display:flex;font-size:12px;color:var(--muted);margin-top:4px;position:relative;height:12px;}
   .axis-bar-ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap;}
   .axis-bar-note{font-size:12px;color:var(--muted);margin-top:2px;}
@@ -2797,7 +2808,7 @@ try{if(sessionStorage.getItem('fmbs_cover_done')){var c=document.getElementById(
     <div class="card" id="pickCard">
       <div class="season-tag" id="pickBrandTag"></div>
       <div class="season-name" id="pickBrandName" style="font-size:19px;"></div>
-      <div class="pick-filters-label"><svg width="11" height="11" viewBox="0 0 20 20" style="vertical-align:-1px;display:inline-block;margin-right:4px;"><line x1="3" y1="5" x2="17" y2="5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="5" r="2.2" fill="var(--card)" stroke="currentColor" stroke-width="1.8"/><line x1="3" y1="15" x2="17" y2="15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="13" cy="15" r="2.2" fill="var(--card)" stroke="currentColor" stroke-width="1.8"/></svg><span class="pick-filters-label-text">Your Filter</span></div>
+      <div class="pick-filters-label"><svg width="11" height="11" viewBox="0 0 20 20" style="vertical-align:-1px;display:inline-block;margin-right:4px;"><line x1="3" y1="5" x2="17" y2="5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="5" r="2.2" fill="var(--card)" stroke="currentColor" stroke-width="1.8"/><line x1="3" y1="15" x2="17" y2="15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="13" cy="15" r="2.2" fill="var(--card)" stroke="currentColor" stroke-width="1.8"/></svg><span class="pick-filters-label-text">Your Range vs These Lipsticks</span></div>
       <div class="pick-filters" id="pickFilters"></div>
       <div class="shade-podium" id="shadePodium"></div>
       <div class="fb-thumbs" data-fb="shade" role="group" aria-label="Was this helpful?"><button type="button" class="fb-thumb" data-v="up" aria-label="Helpful" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10.5v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1H7z"/><path d="M7 10.5l3.6-6.3a1.6 1.6 0 0 1 2.9 1.2L12.8 9h5.5a2 2 0 0 1 2 2.4l-1.3 6.5a2 2 0 0 1-2 1.6H7"/></svg></button><button type="button" class="fb-thumb" data-v="down" aria-label="Not helpful" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:scaleY(-1)"><path d="M7 10.5v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1H7z"/><path d="M7 10.5l3.6-6.3a1.6 1.6 0 0 1 2.9 1.2L12.8 9h5.5a2 2 0 0 1 2 2.4l-1.3 6.5a2 2 0 0 1-2 1.6H7"/></svg></button></div>
@@ -5430,7 +5441,7 @@ function applyCallNamePersonalization(){
   const personalizedSubheadEl = document.getElementById('personalizedColorsSubhead');
   if(personalizedSubheadEl) personalizedSubheadEl.textContent = name ? `How ${name}'s Personalized Colors Are Built` : 'How Your Personalized Colors Are Built';
   document.querySelectorAll('.pick-filters-label-text').forEach(el => {
-    el.textContent = name ? `${name}'s Filter` : 'Your Filter';
+    el.textContent = name ? `${name}'s Range vs These Lipsticks` : 'Your Range vs These Lipsticks';
   });
 }
 function askCustomerCallPref(firstName, lastName){
@@ -7232,6 +7243,33 @@ function axisZonesFromClassifier(fn, lo, hi){
   zones.push({ label: cur, from: start, to: hi });
   return zones;
 }
+function pickRangeBarsHtml(r, shades, one){
+  let B = null; try{ const ctx = lipstickCtx(); B = ctx ? lipBands(ctx) : null; }catch(e){}
+  const list = (shades || []).filter(s => s && [s.temperature_b, s.lightness_L, s.chroma_C].every(v => v != null && isFinite(v)));
+  if(!B && !list.length) return '';
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const bs = list.map(s => s.temperature_b);
+  const axes = [
+    { name: 'Warmth', v: 'temperature_b', lo: Math.min(0, ...bs) - 2, hi: Math.max(45, ...bs) + 2, fn: classifyShadeTemp, band: B && [B.bLo, B.bHi], grad: 'linear-gradient(90deg,#9C6FB8,#C9798F 45%,#E08A4C)' },
+    { name: 'Depth', v: 'lightness_L', lo: 15, hi: 85, fn: classifyDepthZone, band: B && [B.dLo, B.dHi], grad: 'linear-gradient(90deg,#3B1A1E,#9A5A55 50%,#F3DAD3)' },
+    { name: 'Chroma', v: 'chroma_C', lo: 0, hi: 80, fn: classifyShadeChroma, band: B && [B.lo, B.hi], grad: 'linear-gradient(90deg,#B3A4A2,#C77A86 50%,#E8174F)' },
+  ];
+  const bar = (a, dotsHtml, bandTxt) => {
+    const pc = v => (clamp(v, a.lo, a.hi) - a.lo) / (a.hi - a.lo) * 100;
+    const band = a.band ? `<div class="pb-range" style="left:${pc(a.band[0])}%;width:${Math.max(0.8, pc(a.band[1]) - pc(a.band[0]))}%;"></div>` : '';
+    return `<div class="axis-bar pb">
+      <div class="axis-bar-head"><span class="axis-bar-name">${a.name}</span><span class="axis-bar-val">${bandTxt || ''}</span></div>
+      <div class="axis-bar-track pb-track" style="background:${a.grad}">${band}${dotsHtml(pc)}</div></div>`;
+  };
+  const rng = a => { if(!one || !list[0] || !a.band) return ''; const v = list[0][a.v], M = MYSHADE_BAND_MARGIN;
+    return (v >= a.band[0] - M && v <= a.band[1] + M) ? '<b class="pb-ok">✓</b>' : '<b class="pb-no">✕</b>'; };
+  const rows = axes.map(a => bar(a, pc => list.map(s => `<div class="axis-bar-dot${one ? '' : ' sm'}" title="${escapeHtml(simShadeName(s.name))}" style="left:${pc(s[a.v])}%;background:${s.hex};"></div>`).join(''), rng(a)));
+  if(r && r.contrast_score != null){
+    const cs = +r.contrast_score, a = { name: 'Contrast', lo: 0, hi: 100, grad: 'linear-gradient(90deg,#E9D3CE,#B98A86 50%,#2B1A1C)' };
+    rows.push(bar(a, pc => `<div class="axis-bar-dot" style="left:${pc(cs)}%;background:#fff;"></div>`, ''));
+  }
+  return `<div class="axis-bars pick-bars">${rows.join('')}<div class="pick-bars-key"><i></i> your range</div></div>`;
+}
 function renderMyShadeAxisBars(lab, target, itemType, hex){
   const el = document.getElementById('myShadeAxisBars');
   if(!el) return;
@@ -7289,7 +7327,7 @@ function renderMyShadeAxisBars(lab, target, itemType, hex){
     const bandHtml = (band && band.from != null) ? `<div class="axis-bar-target" style="left:${pctOf(a, band.from)}%;width:${Math.max(0.8, pctOf(a, band.to) - pctOf(a, band.from))}%;"></div>` : '';
     const ticks = zones.map(z => `<span style="left:${(pctOf(a, z.from) + pctOf(a, z.to)) / 2}%;">${z.label}</span>`).join('');
     return `<div class="axis-bar">
-      <div class="axis-bar-head"><span class="axis-bar-name">${a.name}</span><span class="axis-bar-val">${a.fn(a.v)} ${a.v.toFixed(1)}${band && band.txt ? ` <span>· ${band.txt}</span>` : ''}</span></div>
+      <div class="axis-bar-head"><span class="axis-bar-name">${a.name}</span><span class="axis-bar-val">${a.fn(a.v)}${band ? ` <span>· ${(band.from != null ? (a.v >= band.from - MYSHADE_BAND_MARGIN && a.v <= band.to + MYSHADE_BAND_MARGIN) : (onLabels && onLabels.has(a.fn(a.v)))) ? 'in your range ✓' : 'outside your range'}</span>` : ''}</span></div>
       <div class="axis-bar-track">${zonesHtml}${bandHtml}<div class="axis-bar-dot" style="left:${pctOf(a, a.v)}%;background:${hex};"></div></div>
       <div class="axis-bar-ticks">${ticks}</div>
       ${note ? `<div class="axis-bar-note">${note}</div>` : ''}
@@ -10427,19 +10465,21 @@ function mountCircleCompare(host, sets, pairs, metals){
 function mountLipCircle(host, list){
   const face = ccFace(); if(!host || !face || !list.length) return false;
   host.innerHTML = `<div class="cc cc-lip"><button type="button" class="cc-arrow l" aria-label="Previous shade">‹</button><div class="cc-wheel"><canvas width="560" height="560"></canvas></div><button type="button" class="cc-arrow r" aria-label="Next shade">›</button>
-    <div class="cc-lname"></div><div class="cc-lbrand"></div><div class="cc-lsheer" hidden></div><div class="cc-ldots">${list.map((s, i) => `<button type="button" data-i="${i}" style="background:${s.hex}" aria-label="Shade ${i + 1}"></button>`).join('')}</div></div>`;
+    <div class="cc-lname"></div><div class="cc-lbrand"></div><div class="cc-lsheer" hidden></div><div class="cc-ldots">${list.map((s, i) => `<button type="button" data-i="${i}" style="background:${s.hex}" aria-label="Shade ${i + 1}"></button>`).join('')}</div><div class="cc-lbars"></div></div>`;
   const cx = host.querySelector('canvas').getContext('2d');
   let i = -1;
   const showAll = () => { i = -1; ccWheel(cx, 560, list.map(s => s.hex), face);
     host.querySelector('.cc-lname').textContent = 'Tap a shade to try it on'; host.querySelector('.cc-lbrand').textContent = '';
     { const sh = host.querySelector('.cc-lsheer'); sh.hidden = true; sh.textContent = ''; }
-    host.querySelectorAll('.cc-ldots button').forEach(b => b.classList.remove('on')); };
+    host.querySelectorAll('.cc-ldots button').forEach(b => b.classList.remove('on'));
+    host.querySelector('.cc-lbars').innerHTML = pickRangeBarsHtml(currentSeasonResult, list); };
   const show = k => { if(k === i){ showAll(); return; } i = (k + list.length) % list.length; const s = list[i];
     ccSolid(cx, 560, s.hex, face, false);
     host.querySelector('.cc-lname').textContent = `${i + 1}. ${tocTitleCase(s.name)}`;
     host.querySelector('.cc-lbrand').textContent = brandLineDisplayPlain(splitBrandLine(s.brand_line));
     { const sh = host.querySelector('.cc-lsheer'); const on = isSheerShade(s); sh.hidden = !on; sh.textContent = on ? 'See-through formula: your natural lip color will change how it looks.' : ''; }
-    host.querySelectorAll('.cc-ldots button').forEach((b, n) => b.classList.toggle('on', n === i)); };
+    host.querySelectorAll('.cc-ldots button').forEach((b, n) => b.classList.toggle('on', n === i));
+    host.querySelector('.cc-lbars').innerHTML = pickRangeBarsHtml(currentSeasonResult, [s], true); };
   host._lipShow = k => show(k);
   host.querySelector('.cc-arrow.l').addEventListener('click', () => show(i < 0 ? list.length - 1 : i - 1));
   host.querySelector('.cc-arrow.r').addEventListener('click', () => show(i < 0 ? 0 : i + 1));
@@ -10589,15 +10629,8 @@ function renderShadeMatches(looks){
   const pickFiltersEl = document.getElementById('pickFilters');
   if(pickFiltersEl){
     const r = currentSeasonResult || {};
-    const filterChips = [
-      { label: 'Warmth', value: warmthDisplayLabel(r), num: r.lab_temperature_b },
-      { label: 'Depth', value: r.depth_level, num: r.depth_score },
-      { label: 'Contrast', value: r.contrast_level, num: r.contrast_score },
-      { label: 'Chroma', value: r.chroma_level, num: r.avg_chroma },
-    ].filter(c => c.value && c.num != null);
-    pickFiltersEl.innerHTML = filterChips.map(c =>
-      `<span class="pick-filter-chip"><span class="pick-filter-chip-label">${c.label} = </span><span class="pick-filter-chip-num">${c.num}</span></span>`
-    ).join('');
+    pickFiltersEl.innerHTML = ''; pickFiltersEl.style.display = 'none';
+    { const lb = pickFiltersEl.previousElementSibling; if(lb && lb.classList.contains('pick-filters-label')) lb.style.display = 'none'; }
   }
 
   shadePodium.innerHTML = '';
