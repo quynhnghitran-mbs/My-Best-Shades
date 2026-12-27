@@ -37,7 +37,7 @@ export default async (req) => {
   const who = res.metadata.name ? `${esc(res.metadata.name)}'s` : "Your";
   const season = esc(res.metadata.season || "");
   return new Response(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>${who} Color Report · Find My Best Shades</title>
+<meta name="robots" content="noindex"><title>${who} Color Report · I Have Olive Skin</title>
 <meta property="og:title" content="${who} Color Report${season ? " · " + season : ""}"><meta property="og:image" content="${url.origin}/r/${m[1]}.jpg">
 <style>body{margin:0;background:#fbeeec;color:#4a1f2b;font:16px/1.5 Georgia,serif;text-align:center}main{max-width:760px;margin:0 auto;padding:18px 14px 40px}
 h1{font-size:26px;color:#a23f55;margin:6px 0 14px}img{width:100%;height:auto;border-radius:14px;box-shadow:0 10px 30px rgba(90,30,50,.2)}
@@ -46,7 +46,7 @@ p{color:#8a5a64;font:14px system-ui,sans-serif}</style></head><body><main>
 <h1>${who} Color Report${season ? ` · ${season}` : ""}</h1>
 <img src="/r/${m[1]}.jpg" alt="Color report">
 <p>Press and hold the image to save it to your photos.</p>
-<a class="b" href="https://www.findmybestshades.com/">Check your lipsticks at findmybestshades.com</a>
+<a class="b" href="https://ihaveoliveskin.com/">Check your lipsticks at ihaveoliveskin.com</a>
 </main></body></html>`, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store" } });
 };
 
