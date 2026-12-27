@@ -1,2 +1,7 @@
+# Old domain -> new domain (2026-12-27). Keep these lines at the top.
+https://findmybestshades.com/*      https://ihaveoliveskin.com/:splat  301!
+https://www.findmybestshades.com/*  https://ihaveoliveskin.com/:splat  301!
+http://findmybestshades.com/*       https://ihaveoliveskin.com/:splat  301!
+http://www.findmybestshades.com/*   https://ihaveoliveskin.com/:splat  301!
 # Send the old Netlify address to the real domain (2026-11-02)
 https://findmybestshades.netlify.app/*  https://www.findmybestshades.com/:splat  301!
