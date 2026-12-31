@@ -581,6 +581,8 @@
   .cc-lip .cc-arrow.l{left:0;}.cc-lip .cc-arrow.r{right:0;}
   .cc-lname{font-family:'Playfair Display',serif;font-size:21px;color:var(--ink,#3a2a2d);margin-top:8px;}
   .cc-lbrand{font-size:13px;color:var(--muted);margin-top:2px;}
+  .cc-lip .cc-ldots{display:none !important;}
+  .cc-lname:empty{display:none;}
   .cc-ldots{display:flex;justify-content:center;gap:6px;margin-top:10px;flex-wrap:wrap;}
   .cc-ldots button{width:22px;height:22px;border-radius:50%;border:0;padding:0;cursor:pointer;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.2);}
   .cc-ldots button.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--rose-deep);}
@@ -1203,7 +1205,7 @@
   .fdn-cmp{margin:4px 0 12px;text-align:center;}
   .fdn-cmp canvas{width:100%;height:auto;display:block;border-radius:16px;background:#fff;box-shadow:0 4px 14px rgba(58,31,34,0.12);}
   .fdn-cmp-hint{margin-top:7px;font-size:12px;color:var(--muted);}
-  .fdn-row.sel{background:rgba(150,51,60,0.06);border-radius:14px;}
+  .fdn-row.sel,.shade-result-row.sel{background:rgba(150,51,60,0.06);border-radius:14px;}
   .fdn-key{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 14px;font-size:12.5px;color:var(--muted);}
   .fdn-key .fdn-dot{width:30px;height:30px;flex:none;}
   .fdn-row{display:flex;align-items:center;gap:18px;padding:18px 2px;border-top:1px solid var(--line);cursor:pointer;text-decoration:none;color:inherit;}
@@ -1950,6 +1952,7 @@
   .lon-btn svg{width:24px;height:24px;}
   .lon-btn.no svg{stroke:var(--muted);stroke-width:2.4;fill:none;stroke-linecap:round;}
   .lon-btn.yes svg{fill:var(--rose-deep);}
+  .lon-btn.no svg[style*="scaleY"]{stroke-width:1.8;width:26px;height:26px;}
   .lon-btn:focus-visible{outline:2px solid var(--rose-deep);outline-offset:3px;}
   .lon-count{font-size:12px;color:var(--muted);margin-top:8px;}
   .lon-verdict{margin-top:12px;padding:12px 14px;border-radius:12px;background:rgba(150,51,60,.06);font-size:13.5px;line-height:1.55;color:var(--text-light);}
@@ -4628,6 +4631,8 @@ function bestShadeLooksBand(customerLab, chromaLevel, contrastLevel, seasonFamil
 
 let uploadedImage = null; // {base64, mediaType}
 let currentSeasonResult = null;
+window.fmbsGetResult = () => currentSeasonResult; // (2026-12-31) read by the step screens
+window.fmbsPalette = s => { try{ return generateClothingPalette(s) || []; }catch(e){ return []; } };
 let lastStyleGuideData = null;
 
 const MP_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
@@ -5255,7 +5260,11 @@ async function measureFaceFromPhoto(imgEl){
     return {
       skin_rgb: skinRgb, iris_rgb: irisRgb, sclera_rgb: scleraRgb, eyebrow_rgb: eyebrowRgb,
       face_box: faceBox,
-      skin_pt: (() => { const a = landmarks[MP_LANDMARKS.leftCheekbone], b = landmarks[MP_LANDMARKS.leftJawB]; return (a && b) ? { x: a.x + (b.x - a.x) * 0.4, y: a.y + (b.y - a.y) * 0.4 } : null; })(), // (2026-12-30) foundation compare dot
+      // (2026-12-31, per Nghi) the dot sits on the cheek on the photo's right side, so its line never crosses her face
+      skin_pt: (() => { const a = landmarks[MP_LANDMARKS.rightCheekbone], b = landmarks[MP_LANDMARKS.rightJawB], n = landmarks[MP_LANDMARKS.noseTip]; if(!(a && b)) return null; const p = { x: a.x + (b.x - a.x) * 0.45, y: a.y + (b.y - a.y) * 0.45 }; return n ? { x: p.x + (n.x - p.x) * 0.3, y: p.y + (n.y - p.y) * 0.15 } : p; })(),
+      read_pts: (() => { const L = i => landmarks[i], mid = (p, q, t) => (p && q) ? { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t } : null;
+        const brow = L(MP_LANDMARKS.rightEyebrow[2]), iris = L(MP_LANDMARKS.rightIrisCenter), sclera = mid(L(MP_LANDMARKS.leftIrisCenter), L(MP_LANDMARKS.rightEyeOuter), 0.5);
+        return { brow: brow ? { x: brow.x, y: brow.y } : null, sclera, iris: iris ? { x: iris.x, y: iris.y } : null }; })(), // (2026-12-30) foundation compare dot
       lower_face_box: (() => { // try-on "Lower face" zoom (2026-10-08): nose tip (1) to chin (152), mouth corners (61/291) widened
         const nose = landmarks[1], chin = landmarks[152], mL = landmarks[61], mR = landmarks[291];
         if(!nose || !chin || !mL || !mR) return null;
@@ -6779,6 +6788,13 @@ function renderMyShadeProfileGate(){
   ].filter(c => c.value && c.num != null);
   const chipRowEl = document.getElementById('myShadeProfileChipRow');
   if(numberChips.length){
+    // (2026-12-31, per Nghi) her four results as bars, the same bars as the reading screen
+    const BAR = { Warmth: [35, '#c98bb4,#e6a0a0,#e8946f'], Depth: [100, '#3c2420,#b8826a,#f6e1d6'], Chroma: [40, '#a99091,#c46b78,#e0234f'], Contrast: [80, '#F0D8DC,#5C2430'] };
+    const ord = ['Warmth', 'Depth', 'Chroma', 'Contrast'].map(n => numberChips.find(c => c.label === n)).filter(Boolean);
+    chipRowEl.classList.add('pr-bars'); chipRowEl.style.display = 'grid';
+    chipRowEl.innerHTML = ord.map(c => { const [mx, g] = BAR[c.label]; const l = Math.max(0, Math.min(100, (+c.num / mx) * 100));
+      return `<div class="pr-bar"><div class="t"><b>${escapeHtml(c.label)}</b><span>${escapeHtml(String(c.value))}</span></div><div class="tr" style="background:linear-gradient(90deg,${g})"><i style="left:${l}%"></i></div></div>`; }).join('');
+  } else if(false){
     chipRowEl.innerHTML = numberChips.map(c =>
       `<span class="pick-filter-chip"><span class="pick-filter-chip-label">${escapeHtml(c.label)} = </span><span class="pick-filter-chip-num">${escapeHtml(c.num)}</span><span class="pick-filter-chip-label"> \u00b7 ${(c.label === 'Warmth' && payLockedInfo()) ? payBlurHtml(c.value, 'Unlock your pass to see your skin tone.') : escapeHtml(c.value)}</span></span>` // (2026-11-04) skin tone hidden until paid
     ).join('');
@@ -8183,6 +8199,7 @@ function mergeMeasuredResult(result, measurements){
     result.sclera_chroma = measurements.sclera_chroma;
     result.face_box = measurements.face_box;
     result.skin_pt = measurements.skin_pt || null;
+    result.read_pts = measurements.read_pts || null;
     result.lower_face_box = measurements.lower_face_box;
     result.avg_chroma = measurements.avg_chroma;
     result.chroma_level = measurements.chroma_level;
@@ -8983,7 +9000,8 @@ function renderColorsOnYou(result, swatchSets){
     const panel = host.closest('.pal-panel');
     const onShow = (it) => { if(!panel) return; const hx = String(it.hex).toLowerCase();
       panel.querySelectorAll('.palette-chip').forEach(c => c.classList.toggle('on', String(c.dataset.hex).toLowerCase() === hx)); };
-    const ok = mountColorCircle(host, (swatchSets.clothing || []).slice(0, 28).map(c => c.hex), metals, panel); void onShow; // (2026-11-24) circle, like Live mode
+    const own = key === 'jewelry' ? [] : items.map(c => c.hex); // (2026-12-31, per Nghi) each tab's wheel shows its own colors
+    const ok = mountColorCircle(host, (own.length >= 6 ? own : (swatchSets.clothing || []).map(c => c.hex)).slice(0, 28), metals, panel); void onShow; // (2026-11-24) circle, like Live mode
     if(!ok){ host.style.display = 'none'; return; }
   });
 }
@@ -10446,12 +10464,18 @@ function mountColorCircle(host, wheel, metals, scope){
   const paint = () => {
     const m = cur && metals.find(x => String(x.hex).toLowerCase() === cur);
     if(cur) ccSolid(cx, 560, cur, face, !!m); else ccWheel(cx, 560, wheel, face);
-    const cap = host.querySelector('.cc-cap'); if(cap) cap.textContent = cur ? (m ? m.name : 'Tap again to see all your colors') : 'Tap a color below to see it all around you';
+    const cap = host.querySelector('.cc-cap'); if(cap) cap.textContent = cur ? (m ? m.name : 'Tap your face to see all colors again') : 'Tap a color to see it all around you';
     if(scope) scope.querySelectorAll('.palette-chip').forEach(c => c.classList.toggle('on', !!cur && String(c.dataset.hex).toLowerCase() === cur));
     host.querySelectorAll('.cc-metals span[data-hex]').forEach(c => c.classList.toggle('on', !!cur && String(c.dataset.hex).toLowerCase() === cur));
   };
   host._tocShow = hex => { const k = String(hex || '').toLowerCase(); cur = (cur === k) ? null : k; paint(); return true; };
-  host.querySelector('.cc-wheel').addEventListener('click', () => { if(cur){ cur = null; paint(); } });
+  // (2026-12-31, per Nghi) tap a color on the wheel to fill the whole ring; tap her face to see all colors again
+  host.querySelector('.cc-wheel').addEventListener('click', e => {
+    const rc = cv.getBoundingClientRect(), S = rc.width, x = e.clientX - rc.left - S / 2, y = e.clientY - rc.top - S / 2, d = Math.hypot(x, y);
+    if(cur || d < S * 0.30 || d > S / 2){ if(cur){ cur = null; paint(); } return; }
+    const n = wheel.length, step = Math.PI * 2 / n; let a = Math.atan2(y, x) - (-Math.PI / 2 - step / 2); a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const c = wheel[Math.floor(a / step) % n]; if(c) host._tocShow(typeof c === 'string' ? c : c.hex);
+  });
   host.querySelectorAll('.cc-metals span[data-hex]').forEach(sp => sp.addEventListener('click', () => host._tocShow(sp.dataset.hex)));
   paint();
   return true;
@@ -10526,7 +10550,7 @@ function mountLipCircle(host, list){
   const cx = host.querySelector('canvas').getContext('2d');
   let i = -1;
   const showAll = () => { i = -1; ccWheel(cx, 560, list.map(s => s.hex), face);
-    host.querySelector('.cc-lname').textContent = 'Tap a shade to try it on'; host.querySelector('.cc-lbrand').textContent = ''; host.querySelector('.cc-lpct').textContent = '';
+    host.querySelector('.cc-lname').textContent = ''; host.querySelector('.cc-lbrand').textContent = ''; host.querySelector('.cc-lpct').textContent = '';
     { const sh = host.querySelector('.cc-lsheer'); sh.hidden = true; sh.textContent = ''; }
     host.querySelectorAll('.cc-ldots button').forEach(b => b.classList.remove('on'));
     host.querySelector('.cc-lbars').innerHTML = pickRangeBarsHtml(currentSeasonResult, list); };
@@ -10545,7 +10569,12 @@ function mountLipCircle(host, list){
   host.querySelectorAll('.cc-ldots button').forEach(b => b.addEventListener('click', () => show(+b.dataset.i)));
   let x0 = null; const wh = host.querySelector('.cc-wheel');
   wh.addEventListener('pointerdown', e => { x0 = e.clientX; });
-  wh.addEventListener('pointerup', e => { if(x0 != null && Math.abs(e.clientX - x0) > 40) show(i < 0 ? 0 : i + (e.clientX < x0 ? 1 : -1)); else if(x0 != null && i >= 0) showAll(); x0 = null; });
+  // (2026-12-31, per Nghi) tap a shade on the wheel to fill the ring with it; tap her face to see all shades again
+  wh.addEventListener('pointerup', e => {
+    if(x0 != null && Math.abs(e.clientX - x0) > 40) show(i < 0 ? 0 : i + (e.clientX < x0 ? 1 : -1));
+    else if(x0 != null){ if(i >= 0) showAll(); else { const rc = wh.querySelector('canvas').getBoundingClientRect(), S = rc.width, x = e.clientX - rc.left - S / 2, y = e.clientY - rc.top - S / 2, d = Math.hypot(x, y);
+      if(d >= S * 0.30 && d <= S / 2){ const n = list.length, step = Math.PI * 2 / n; let a = Math.atan2(y, x) + Math.PI / 2 + step / 2; a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); show(Math.floor(a / step) % n); } } }
+    x0 = null; });
   showAll();
   return true;
 }
@@ -10700,10 +10729,10 @@ function drawFdnCompare(){
   } else { ctx.fillStyle = skinHex; ctx.fillRect(0, 0, PW, H); }
   const M = { x: 430, y: 135, r: 70 }, F = { x: 540, y: 135, r: 70 };
   // line from the dot to the magnifier
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(dot.x, dot.y); ctx.lineTo(M.x - M.r, M.y); ctx.stroke();
-  ctx.strokeStyle = '#96333c'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(dot.x, dot.y); ctx.lineTo(M.x - M.r, M.y); ctx.stroke();
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(dot.x, dot.y, 9, 0, 7); ctx.fill();
-  ctx.fillStyle = '#96333c'; ctx.beginPath(); ctx.arc(dot.x, dot.y, 6, 0, 7); ctx.fill();
+  // (2026-12-31) same dot + dashed line style as the reading screens
+  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(dot.x, dot.y); ctx.lineTo(M.x - M.r, M.y); ctx.stroke();
+  ctx.setLineDash([7, 6]); ctx.strokeStyle = '#8e3b4a'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(dot.x, dot.y); ctx.lineTo(M.x - M.r, M.y); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = skinHex; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(dot.x, dot.y, 10, 0, 7); ctx.fill(); ctx.stroke();
   // magnifier = her skin color, overlapping the foundation circle
   const disc = (c, col, ring) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 7); ctx.fill(); ctx.strokeStyle = ring; ctx.lineWidth = 6; ctx.stroke(); };
   disc(M, skinHex, '#96333c'); disc(F, fHex, '#fff'); ctx.strokeStyle = 'rgba(58,31,34,0.18)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(F.x, F.y, F.r + 3, 0, 7); ctx.stroke();
@@ -10712,8 +10741,8 @@ function drawFdnCompare(){
   ctx.font = '500 21px "Work Sans", monospace'; ctx.fillStyle = '#7a6b62'; ctx.fillText(skinHex, M.x - 22, 280); ctx.fillText(fHex, F.x + 22, 280);
   ctx.font = '600 34px "Playfair Display", serif'; ctx.fillStyle = '#96333c'; ctx.fillText(fdnSel.pct + '% matching', 485, 330);
   ctx.font = '600 19px "Work Sans", sans-serif'; ctx.fillStyle = '#3a1f22';
-  const nm = (fdnSel.name + ' · ' + fdnSel.line[0]); ctx.fillText(nm.length > 28 ? nm.slice(0, 27) + '…' : nm, 485, 360);
-  ctx.font = '500 17px "Work Sans", sans-serif'; ctx.fillStyle = '#7a6b62'; const ln = fdnSel.line[1]; ctx.fillText(ln.length > 30 ? ln.slice(0, 29) + '…' : ln, 485, 385);
+  const nm = String(fdnSel.name); ctx.fillText(nm.length > 26 ? nm.slice(0, 25) + '…' : nm, 485, 362); // (2026-12-31, per Nghi) shade name, then its brand
+  ctx.font = '500 18px "Work Sans", sans-serif'; ctx.fillStyle = '#7a6b62'; const br = String(fdnSel.line[0]); ctx.fillText(br.length > 30 ? br.slice(0, 29) + '…' : br, 485, 388);
 }
 function fdnPct(dE){ return Math.max(0, Math.min(100, Math.round(100 - Math.max(0, dE - FDN_JND) * 10))); }
 // (2026-12-30) one short line saying how the shade differs from her skin
@@ -10840,7 +10869,7 @@ function renderShadeMatches(looks){
     row.className = `shade-result-row rank-${Math.min(i+1, 3)}` /* 4-10 share rank 3's fonts and sizes (2026-11-07) */ + (tocHost ? ' nosw' : '') + (buyUrl ? ' clickable' : '');
     row.innerHTML = `
       <div class="shade-result-swatch">
-        ${tocHost ? '' : ((tryOnSrc && tryOnTileHtml(tryOnSrc, s.hex, '', i === 0, s.name)) || lipstickSwatch(s.hex, rankCfg.swatchSize))}
+        ${tocHost ? lipstickSwatch(s.hex, 56) /* (2026-12-31) a smear beside each row, like the foundation list */ : ((tryOnSrc && tryOnTileHtml(tryOnSrc, s.hex, '', i === 0, s.name)) || lipstickSwatch(s.hex, rankCfg.swatchSize))}
         ${medalBadgeSvg(rankLabels[i] || (i+1), rankCfg.medalColor, rankCfg.medalWidth, rankCfg.medalStroke)}
       </div>
       <div class="shade-result-info">
@@ -10860,7 +10889,7 @@ function renderShadeMatches(looks){
     row.addEventListener('click', e => {
       if(e.target.closest('.pay-hid')) return;
       if(buyUrl && e.target.closest('.fdn-buy')){ window.open(buyUrl, '_blank', 'noopener'); return; }
-      if(tocHost && tocHost._lipShow){ tocHost._lipShow(i); const r = tocHost.getBoundingClientRect(); if(r.top < 60 || r.bottom > window.innerHeight) tocHost.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      if(tocHost && tocHost._lipShow){ const was = row.classList.contains('sel'); row.parentElement.querySelectorAll('.shade-result-row').forEach(x => x.classList.toggle('sel', x === row && !was)); /* (2026-12-31) the tapped card stays marked, like the foundation list */ tocHost._lipShow(i); const r = tocHost.getBoundingClientRect(); if(r.top < 60 || r.bottom > window.innerHeight) tocHost.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     });
     if(false){
       row.appendChild(favHeartButton({ hex: s.hex, name: tocTitleCase(s.name), sub: brandLineDisplayPlain(parts), kind: 'lipstick' }));
@@ -11074,12 +11103,14 @@ function renderDrainPalette(result){
   let oppSeason = null, best = Infinity;
   Object.entries(SEASON_PALETTE_TARGET).forEach(([n, t]) => { if(n === mineName || n.indexOf('/') > 0 || mineName.split('/').includes(n)) return;
     const d = Math.hypot((t.warmth - want.warmth) * 1.2, (t.value - want.value) * 2, t.chroma - want.chroma); if(d < best){ best = d; oppSeason = n; } });
-  let clothing = [], lips = [];
+  let clothing = [], lips = [], drainEyes = [], drainHair = [];
   try{
     const deltas = { deltaB: want.warmth > 0 ? 6 : want.warmth < 0 ? -6 : 0, deltaL: opp.depth === 'Deep' ? -8 : opp.depth === 'Light' ? 8 : 0, deltaC: opp.chroma === 'Vivid' ? 15 : opp.chroma === 'Muted' ? -15 : 0 };
     clothing = uniq((generateClothingPalette(oppSeason, deltas) || []).map(c => c.hex));
     const cl = generateCheekLipPalettes(oppSeason, deltas) || {};
     lips = uniq([].concat(cl.lipstick || [], cl.blush || []).map(c => c.hex));
+    try{ const em = generateEyeMakeupPalettes(oppSeason, deltas) || {}; drainEyes = uniq([].concat(em.eyeshadow || [], em.eyeliner || [], em.mascara || []).map(c => c.hex)); }catch(e){ drainEyes = []; }
+    try{ drainHair = uniq([].concat(generateHairPalette(oppSeason, deltas) || [], generateEyebrowPalette(oppSeason, deltas) || []).map(c => c.hex)); }catch(e){ drainHair = []; }
   }catch(e){ clothing = []; }
   if(!clothing.length){ // fallback: shift her own palette
     clothing = uniq(data.clothing.map(c => drainShift(c.hex, her, opp)));
@@ -11112,6 +11143,16 @@ function renderDrainPalette(result){
   void onShow; void items;
   if(!src || !mountColorCircle(host, clothing.slice(0, 28), lastDrainMetals || [], wrap)) host.style.display = 'none';
   else host.style.display = '';
+  // (2026-12-31, per Nghi) the same Clothing / Lips & Cheeks / Eyes / Hair & Brows / Jewelry tabs as your best colors
+  const sets = { clothing, lips, eyes: drainEyes, hair: drainHair, jewelry: clothing };
+  let tb = document.getElementById('drainTabs'); const pt = document.getElementById('palTabs');
+  if(!tb && pt){ tb = document.createElement('div'); tb.id = 'drainTabs'; tb.className = 'pal-tabs'; tb.setAttribute('role', 'tablist'); tb.innerHTML = pt.innerHTML; host.before(tb); }
+  if(tb){
+    tb.querySelectorAll('.pal-tab').forEach(b => { const k = b.dataset.tab, ok = (sets[k] || []).length >= 6 || k === 'jewelry'; b.style.display = ok ? '' : 'none'; b.classList.toggle('active', k === 'clothing'); });
+    tb.onclick = e => { const b = e.target.closest('.pal-tab'); if(!b || !src) return; const k = b.dataset.tab;
+      tb.querySelectorAll('.pal-tab').forEach(x => { x.classList.toggle('active', x === b); x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+      mountColorCircle(host, (sets[k] && sets[k].length >= 6 ? sets[k] : clothing).slice(0, 28), lastDrainMetals || [], wrap); };
+  }
 }
 document.addEventListener('click', (e) => {
   const chip = e.target.closest('#drainPalette .palette-chip[data-hex]'); if(!chip) return;
@@ -11603,6 +11644,7 @@ function fmbsAfterSeasonResult(result, fresh){
    ===================================================================== */
 const ICON_HEART = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 52 C 19 42, 7 32, 7 20 C 7 11, 14 5, 22 5 C 27 5, 30 8, 32 13 C 34 8, 37 5, 42 5 C 50 5, 57 11, 57 20 C 57 32, 45 42, 32 52 Z"/></svg>';
 const ICON_BROKEN = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 52 C 19 42, 7 32, 7 20 C 7 11, 14 5, 22 5 C 27 5, 30 8, 32 13 L 27 24 L 36 31 L 30 41 L 37 31 L 28 24 L 32 13 C 34 8, 37 5, 42 5 C 50 5, 57 11, 57 20 C 57 32, 45 42, 32 52 Z"/></svg>';
+const ICON_THUMB_DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:scaleY(-1)"><path d="M7 10.5v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1H7z"/><path d="M7 10.5l3.6-6.3a1.6 1.6 0 0 1 2.9 1.2L12.8 9h5.5a2 2 0 0 1 2 2.4l-1.3 6.5a2 2 0 0 1-2 1.6H7"/></svg>'; // (2026-12-31, per Nghi) Find Similar Shades: thumbs down in place of the cross
 const ICON_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18"/></svg>';
 
 function paletteChipCategory(chip){
@@ -12298,11 +12340,11 @@ function renderLoveOrNot(mode, hex, matches, pct){
   const loved = [], passed = [];
   let i = 0, keepCard = null;
   const selfieAsk = (mode !== 'check' && !src) ? `<div class="lon-selfie"><div class="lon-selfie-t">See these shades <strong>on you</strong></div><div class="lon-selfie-b"><label class="ic-btn" title="Take a selfie" aria-label="Take a selfie">${LON_CAM}<input type="file" accept="image/*" capture="user" hidden></label><label class="ic-btn" title="Upload a selfie" aria-label="Upload a selfie">${LON_GAL}<input type="file" accept="image/*" hidden></label></div><div class="lon-selfie-m">Add a selfie: front-facing, in daylight</div></div>` : '';
-  box.innerHTML = `${selfieAsk}<div class="lon-title">${mode === 'check' ? 'Would you wear it?' : 'Love it or not?'}</div>
-    <div class="lon-guide">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6 L9 12 L15 18"/></svg>'}<span>Swipe left: not for me · Swipe right: love it</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6 L15 12 L9 18"/></svg></div>
+  box.innerHTML = `${selfieAsk}${mode === 'similar' ? '' : `<div class="lon-title">Would you wear it?</div>`}
+    <div class="lon-guide"${mode === 'similar' ? ' hidden' : ''}>${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6 L9 12 L15 18"/></svg>'}<span>Swipe left: not for me · Swipe right: love it</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6 L15 12 L9 18"/></svg></div>
     <div class="lon-stage"></div>
     <div class="lon-match" style="display:none;"></div>
-    <div class="lon-btns"><button type="button" class="lon-btn no" aria-label="Not for me">${ICON_X}</button><button type="button" class="lon-btn yes" aria-label="Love it">${ICON_HEART}</button></div>
+    <div class="lon-btns"><button type="button" class="lon-btn no" aria-label="Not for me">${mode === 'similar' ? ICON_THUMB_DOWN : ICON_X}</button><button type="button" class="lon-btn yes" aria-label="Love it">${ICON_HEART}</button></div>
     <div class="lon-count"></div><div class="lon-verdict" style="display:none;"></div>`;
   const stage = box.querySelector('.lon-stage'), count = box.querySelector('.lon-count'), verdict = box.querySelector('.lon-verdict'), btns = box.querySelector('.lon-btns');
   box.querySelectorAll('.lon-selfie input[type=file]').forEach(inp => inp.addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; lonAddSelfie(f, box.querySelector('.lon-selfie-m')); }));
@@ -12385,7 +12427,7 @@ function renderLoveOrNot(mode, hex, matches, pct){
     i++; setTimeout(draw, 300);
   }
   function wire(card){
-    if(!card) return;
+    if(!card || mode === 'similar') return; // (2026-12-31, per Nghi) Find Similar Shades: heart and ✕ buttons only, no swipe
     let x0 = null, dx = 0;
     const yes = card.querySelector('.lon-stamp.yes'), no = card.querySelector('.lon-stamp.no');
     card.addEventListener('pointerdown', e => { x0 = e.clientX; dx = 0; card.style.transition = 'none'; card.setPointerCapture && card.setPointerCapture(e.pointerId); });
@@ -12688,6 +12730,7 @@ function renderLoveOrNot(mode, hex, matches, pct){
     window.scrollTo(0,0);
     setTimeout(() => openFeature(key), 80);
   }
+  window.fmbsOpenFeature = key => closeCover(key); // (2026-12-31) lets the step screens and tests open a tool
   let sx = 0, moved = false;
   track.addEventListener('pointerdown', e => { sx = e.clientX; moved = false; });
   track.addEventListener('pointermove', e => { if(Math.abs(e.clientX - sx) > 8) moved = true; });
@@ -12710,5 +12753,430 @@ function renderLoveOrNot(mode, hex, matches, pct){
   }catch(e){}
 })();
 </script>
+<!-- (2026-12-31, per Nghi) one-step-per-screen results: each screen fits the phone, swipe or Back/Next (shown on hover/tap) -->
+<style id="pgStyle">
+  #pgTop,#pgBot{display:none;}
+  body.pg-on #pgTop{display:block;position:fixed;top:0;left:0;right:0;z-index:900;background:rgba(250,236,234,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid rgba(150,51,60,.08);}
+  #pgTop .pg-in{max-width:460px;margin:0 auto;padding:10px 18px 9px;}
+  #pgTop .pg-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  #pgTop .pg-small{font-size:10px;letter-spacing:.22em;color:var(--rose-deep);opacity:.8;text-transform:uppercase;}
+  #pgTop .pg-name{font-family:'Playfair Display',Georgia,serif;font-size:20px;color:#2b1e1e;line-height:1.15;}
+  #pgTop .pg-free{font-size:11px;color:var(--rose-deep);background:#f3d9d8;border:1px solid #e9c3c3;border-radius:999px;padding:5px 11px;white-space:nowrap;}
+  #pgTop .pg-bar{display:flex;gap:4px;margin-top:9px;}
+  #pgTop .pg-bar i{flex:1;height:4px;border-radius:4px;background:#ecd3d2;transition:background .3s,flex .3s;cursor:pointer;}
+  #pgTop .pg-bar i.done{background:#cfa3a6;}
+  #pgTop .pg-bar i.cur{background:#8e3b4a;flex:2;}
+  body.pg-on #pgBot{display:block;position:fixed;bottom:0;left:0;right:0;z-index:900;transform:translateY(100%);opacity:0;transition:transform .3s ease,opacity .3s ease;pointer-events:none;}
+  body.pg-on #pgBot.show{transform:none;opacity:1;pointer-events:auto;}
+  #pgBot .pg-in{max-width:460px;margin:0 auto;padding:10px 16px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(to top,rgba(250,236,234,.98) 60%,rgba(250,236,234,0));}
+  #pgBot button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;border-radius:999px;padding:10px 18px;-webkit-tap-highlight-color:transparent;}
+  #pgBot #pgBack{color:#6b4a4c;background:#fff;box-shadow:0 0 0 1px #ecd3d2 inset;}
+  #pgBot #pgBack[disabled]{opacity:.4;pointer-events:none;}
+  #pgBot #pgNext{color:#fff;background:#8e3b4a;box-shadow:0 4px 14px rgba(142,59,74,.25);}
+  #pgCount{font-size:12px;color:#7a6264;text-align:center;flex:1;}
+  #pgHot{display:none;}
+  body.pg-on #pgHot{display:block;position:fixed;left:0;right:0;bottom:0;height:90px;z-index:899;}
+  .pg-head{display:none;text-align:center;margin:2px 4px 12px;}
+  .pr-card > .pg-head{margin:8px 4px 12px;}
+  body.pg-on .pg-head.pg-here{display:block;}
+  .pg-head .pg-eb{font-size:10.5px;letter-spacing:.2em;color:var(--rose-deep);text-transform:uppercase;}
+  .pg-head h2{font-family:'Playfair Display',Georgia,serif;font-weight:500;font-size:26px;color:#2b1e1e;margin:4px 0 2px;line-height:1.15;}
+  .pg-head p{font-size:13px;color:#7a6264;margin:0 auto;max-width:330px;line-height:1.4;}
+  body.pg-on{padding-top:90px;padding-bottom:12px;}
+  body.pg-on [data-pg]:not(.pg-here){display:none !important;}
+  body.pg-on .pg-here{animation:pgIn .35s ease;}
+  body.pg-on .step-tag,body.pg-on #resNav,body.pg-on .site-footer{display:none !important;}
+  body.pg-on .pg-empty{display:none !important;}
+  @keyframes pgIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+  /* shared: dot + line + tag */
+  .pr-card{background:#fff8f7;border:1px solid #f0dcdb;border-radius:26px;padding:10px;box-shadow:0 8px 24px rgba(142,59,74,.07);}
+  .pr-photo{position:relative;border-radius:18px;overflow:hidden;background:#e8c9c6;}
+  .pr-photo canvas{display:block;width:100%;}
+  .pr-photo svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+  .pr-tag{position:absolute;display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.95);border-radius:999px;padding:3px 9px 3px 3px;box-shadow:0 2px 10px rgba(60,20,25,.15);transform:translateY(-50%);}
+  .pr-tag i{width:18px;height:18px;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.08);flex:0 0 auto;}
+  .pr-tag b{display:block;font-size:10.5px;color:#2b1e1e;line-height:1.1;}
+  .pr-tag small{display:block;font-size:8.5px;color:#8a7375;letter-spacing:.03em;}
+  .pr-bars{padding:12px 6px 4px;display:grid;gap:9px;}
+  .pr-bar .t{display:flex;justify-content:space-between;font-size:12.5px;color:#2b1e1e;margin-bottom:5px;}
+  .pr-bar .t b{font-weight:600;}
+  .pr-bar .t span{color:#7a6264;}
+  .pr-bar .tr{position:relative;height:7px;border-radius:7px;}
+  .pr-bar .tr i{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:#fff;border:2.5px solid #8e3b4a;transform:translate(-50%,-50%);box-shadow:0 1px 4px rgba(0,0,0,.2);}
+  /* skin analysis */
+  .sk-res{display:flex;align-items:center;gap:14px;}
+  .sk-res .sw{width:64px;height:64px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.12);flex:0 0 auto;}
+  .sk-res .k{font-size:10.5px;letter-spacing:.16em;color:var(--rose-deep);text-transform:uppercase;}
+  .sk-res .v{font-family:'Playfair Display',Georgia,serif;font-size:24px;color:#2b1e1e;line-height:1.15;}
+  .sk-res .hx{font-size:11px;color:#8a7375;}
+  .sk-step{margin-top:14px;padding-top:12px;border-top:1px solid #f0dcdb;}
+  .sk-step h4{margin:0 0 8px;font-size:11px;letter-spacing:.16em;color:#8e3b4a;text-transform:uppercase;font-weight:600;}
+  .sk-how{display:flex;align-items:center;gap:12px;}
+  .sk-how .crop{position:relative;width:96px;height:96px;border-radius:50%;overflow:hidden;flex:0 0 auto;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.12);}
+  .sk-how .crop canvas{width:100%;height:100%;display:block;}
+  .sk-how p{margin:0;font-size:13px;color:#4a3436;line-height:1.45;}
+  .sk-top{text-align:center;margin-bottom:10px;}
+  .sk-top .k{font-size:10.5px;letter-spacing:.16em;color:var(--rose-deep);text-transform:uppercase;}
+  .sk-top .v{font-family:'Playfair Display',Georgia,serif;font-size:24px;color:#2b1e1e;line-height:1.2;}
+  .sk-vis{position:relative;}
+  .sk-vis svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
+  .sk-circ{position:absolute;border-radius:50%;border:4px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.14);}
+  .sk-cap{position:absolute;width:100px;text-align:center;}
+  .sk-cap b{display:block;font-size:12px;color:#2b1e1e;} .sk-cap small{font-size:10.5px;color:#8a7375;}
+  .sk-cmp{display:flex;justify-content:space-between;gap:6px;margin-top:14px;}
+  .sk-cmp div{flex:1;text-align:center;font-size:11px;color:#7a6264;}
+  .sk-cmp div i{display:block;width:46px;height:46px;margin:0 auto 5px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.12);position:relative;}
+  .sk-cmp div.on{color:#8e3b4a;font-weight:700;}
+  .sk-cmp div.on i{box-shadow:0 0 0 3px #8e3b4a,0 2px 8px rgba(0,0,0,.2);}
+  .sk-cmp div.on i::after{content:'You';position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);background:#8e3b4a;color:#fff;font-size:9px;border-radius:8px;padding:1px 6px;font-weight:600;}
+  .sk-you{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 2px;font-size:12px;color:#7a6264;}
+  .sk-you i{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.15);}
+  .sk-why{font-size:13px;color:#4a3436;line-height:1.45;margin:10px 0 0;}
+  .sk-why b{color:#8e3b4a;}
+  /* season */
+  .ps{text-align:center;padding:6px 4px 2px;}
+  .ps .y{font-family:'Playfair Display',Georgia,serif;font-size:26px;color:#2b1e1e;line-height:1.1;}
+  .ps .n{font-family:'Playfair Display',Georgia,serif;font-style:italic;font-size:40px;color:#8e3b4a;line-height:1.1;margin-bottom:12px;}
+  .ps .dots{display:flex;justify-content:center;gap:8px;margin-bottom:18px;}
+  .ps .dots i{width:28px;height:28px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.15);}
+  .ps .say{font-size:13.5px;color:#4a3436;line-height:1.5;margin:0 6px 14px;}
+  .ps .how{font-size:10.5px;letter-spacing:.18em;color:var(--rose-deep);text-transform:uppercase;margin-bottom:8px;}
+  .ps .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left;}
+  .ps .tile{background:#fff;border:1px solid #f0dcdb;border-radius:16px;padding:10px 11px;}
+  .ps .tile .nm{font-size:11px;color:#8a7375;}
+  .ps .tile .w{font-size:13.5px;font-weight:600;color:#2b1e1e;margin:1px 0 6px;line-height:1.2;}
+  .ps .tile .tr{position:relative;height:5px;border-radius:5px;}
+  .ps .tile .tr i{position:absolute;top:50%;width:11px;height:11px;border-radius:50%;background:#fff;border:2px solid #8e3b4a;transform:translate(-50%,-50%);}
+  .ps .tile .to{font-size:11.5px;color:#8e3b4a;margin-top:7px;}
+  .ps .eq{display:inline-flex;align-items:center;gap:8px;margin-top:12px;font-size:15px;color:#2b1e1e;}
+  .ps .eq b{background:#8e3b4a;color:#fff;border-radius:999px;padding:6px 14px;font-family:'Playfair Display',Georgia,serif;font-weight:500;font-size:16px;}
+  .ps .conf{font-size:11.5px;color:#7a6264;margin-top:10px;}
+  body.pg-on #resultCard > :not(#pgSeason):not(.fb-thumbs):not(.pg-head):not(#colorAnalysisSection):not(#styleGuideSection){display:none !important;}
+  body.pg-on #pickCard .shade-tab small{display:none;}
+  body.pg-tool #myShadeUploadStage{background:#fff8f7;border:1px solid #f0dcdb;border-radius:26px;padding:16px 14px;box-shadow:0 8px 24px rgba(142,59,74,.07);}
+  body.pg-on .pg-xrow{display:none !important;}
+  /* (2026-12-31, per Nghi) lipstick rows styled like the foundation rows */
+  body.pg-on .shade-result-row{gap:18px;padding:18px 2px !important;align-items:center;}
+  body.pg-on .shade-result-row.rank-1{padding:26px 2px 24px !important;}
+  body.pg-on .shade-result-row .medal-badge,body.pg-on .shade-result-conf-icons,body.pg-on .shade-result-meta-line.with-icon,body.pg-on .shade-result-why svg{display:none !important;}
+  body.pg-on .shade-result-row .shade-result-swatch{width:64px;align-self:center !important;margin:0 !important;}
+  body.pg-on .shade-result-row.rank-1 .shade-result-swatch{width:84px;}
+  body.pg-on .shade-result-row .shade-result-swatch svg.lip-swatch,body.pg-on .shade-result-row .shade-result-swatch svg{width:100% !important;height:auto !important;}
+  body.pg-on .shade-result-row .shade-result-swatch{flex:0 0 64px;}
+  body.pg-on .shade-result-row.rank-1 .shade-result-swatch{flex-basis:84px;}
+  body.pg-on .shade-result-why{padding-left:0 !important;text-indent:0 !important;}
+  body.pg-on .shade-result-info{display:flex;flex-direction:column;}
+  body.pg-on .shade-result-name{order:1;font-size:17px !important;margin:0 !important;color:var(--ink,#3a1f22);}
+  body.pg-on .shade-result-row.rank-1 .shade-result-name{font-size:20px !important;}
+  body.pg-on .shade-result-meta-line{order:2;font-size:12.5px;color:var(--muted);margin-top:3px;font-style:normal;}
+  body.pg-on .shade-result-conf-row{order:3;display:flex;align-items:center;gap:8px;margin-top:6px;}
+  body.pg-on .shade-result-conf-num{font:600 13px 'Work Sans',sans-serif !important;color:var(--rose-deep) !important;}
+  body.pg-on .shade-result-why{order:4;display:block;margin-top:3px;font:italic 12px 'Work Sans',sans-serif !important;color:var(--muted) !important;}
+  body.pg-on .shade-result-why strong{font-weight:400;color:inherit;}
+  .lon-guide[hidden]{display:none !important;}
+  .pg-more{all:unset;display:block;margin:6px auto 10px;cursor:pointer;color:#8e3b4a;font-weight:600;font-size:14px;}
+  body.pg-tool #fmbsHomeBtn{display:none;}
+  body.pg-on #seasonsMap .se,body.pg-on #seasonsMap .sm-flow{display:none !important;}
+  body.pg-on #colorPaletteTitle,body.pg-on #paletteWhy,body.pg-on .palette-category-label,body.pg-on #palPanels .rule-card,body.pg-on #palPanels .pc-guide,body.pg-on #palPanels .analysis-subhead,body.pg-on #palPanels .palette-swatch-row,body.pg-on #palPanels .tap-guide,body.pg-on #palPanels .palette-guidance,body.pg-on #palPanels .jewelry-metals{display:none !important;}
+  body.pg-on #drainPalette > :not(#drainTryOn):not(#drainTabs){display:none !important;}
+  body.pg-on #fdnList .fdn-row:not(.top),body.pg-on #fdnList .fdn-more{display:none !important;}
+  body.pg-on #favSection,body.pg-on #fdnCard > .season-tag,body.pg-on #fdnCard > .season-name,body.pg-on .fdn-cmp-hint,body.pg-on #pickBrandTag,body.pg-on #pickBrandName,body.pg-on #runnerHeading{display:none !important;}
+</style>
+<div id="pgTop"><div class="pg-in">
+  <div class="pg-row"><div><div class="pg-small">Find My Best Shades</div><div class="pg-name">I Have Olive Skin</div></div><span class="pg-free">100% Free</span></div>
+  <div class="pg-bar" id="pgBar"></div>
+</div></div>
+<div id="pgHot"></div>
+<div id="pgBot"><div class="pg-in">
+  <button type="button" id="pgBack"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>Back</button>
+  <span id="pgCount"></span>
+  <button type="button" id="pgNext">Next<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg></button>
+</div></div>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const SCREENS = [
+    ['reading', 'Reading', 'Real photo measurement', 'Your Color Reading', 'We measured these colors right from your photo. No guessing.'],
+    ['skin', 'Skin', 'Your skin analysis', '{SKIN}', 'Your undertone is the quiet color under your skin. Here is yours.'],
+    ['season', 'Season', 'Your color season', '', ''],
+    ['map', '16 Seasons', 'The color map', '16 Seasons at a Glance', 'Each season is a family of colors that suit a certain coloring. Yours is marked.'],
+    ['why', 'Why', 'Compare & contrast', 'Why This Season?', 'Drag the line to compare your colors with their opposite, right next to your face.'],
+    ['colors', 'Your Colors', 'Your palette', 'Your Best Colors', 'Made from your own warmth, depth and chroma. Tap one to see it all around your face.'],
+    ['avoid', 'Avoid', 'Side by side', 'Colors to Avoid', 'These work against your natural coloring and can make you look tired. Tap one to see the difference.'],
+    ['fdn', 'Foundation', 'Real swatch matching', 'Best Foundation', 'Matched to your real skin color. Tap a shade to compare.'],
+    ['lips', 'Lipsticks', '3 looks · soft to bold', 'Best Lipsticks', 'Real lipsticks picked for your coloring, from soft to bold.'],
+    ['save', 'Save', 'Thank you', 'Keep Your Colors', 'Everything here is free, always. Thank you so much for trusting us with your photo.']
+  ];
+  // (2026-12-31, per Nghi) Check My Shade and Find Similar Shades use the same one-step screens
+  const TOOL_CHECK = [
+    ['you', 'You', 'Check my shade', 'First, Your Coloring', 'One selfie tells us your warmth, depth and chroma.'],
+    ['pick', 'Shade', 'Check my shade', 'Pick a Shade', 'Search our catalog, or upload a photo of the color.'],
+    ['result', 'Result', 'Your result', 'Is It Your Shade?', ''],
+    ['twins', 'Similar', 'Close matches', 'Similar Shades', 'Real shades from our catalog, closest first.']
+  ];
+  const TOOL_SIM = [
+    ['pick', 'Shade', 'Find similar shades', 'Pick a Shade You Love', 'Search our catalog, or upload a photo of the color.'],
+    ['result', 'Twin', 'Its closest twin', 'Your Closest Twin', 'Tap the heart if you love it, or thumbs down if it is not for you.'],
+    ['twins', 'Twins', 'Its closest twins', 'Similar Shades', 'Real shades from our catalog, closest first.']
+  ];
+  const TOOL_CONT = ['#myShadeSection', '#myShadeResultCard'];
+  let MODE = 'season';
+  const isSim = () => /similar/i.test((($('myShadeTitle') || {}).textContent || ''));
+  const SCR = () => MODE === 'tool' ? (isSim() ? TOOL_SIM : TOOL_CHECK) : SCREENS;
+  const CONT = () => MODE === 'tool' ? TOOL_CONT : CONTAINERS;
+  const RES_IDS = ['myShadeTryOnZoom', 'myShadeTryOn', 'msGuess', 'loveOrNot', 'myShadeResultCategory', 'myShadeResultPill', 'myShadeAxisBars'];
+  const CONTAINERS = ['#resultCard', '#colorAnalysisSection', '#colorAnalysisSection > .analysis-card', '#styleGuideSection', '#styleGuideSection > .analysis-card', '#brandSection', '#endZone'];
+  function screenOf(el, sel){
+    const id = el.id;
+    if(MODE === 'tool'){
+      if(sel === '.wrap') return 'x';
+      if(sel === '#myShadeSection') return (id === 'myShadeNoProfileCard' || id === 'myShadeProfileSummaryCard') ? 'you' : (id === 'myShadeTitle' || id === 'myShadeModeCard' || el.classList.contains('eyebrow')) ? 'x' : 'pick';
+      if(sel === '#myShadeResultCard') return (RES_IDS.includes(id) || el.classList.contains('result-swatch-row')) ? 'result' : 'twins';
+      return 'x';
+    }
+    if(sel === '.wrap') return id === 'pgRead' ? 'reading' : id === 'pgSkin' ? 'skin' : (id === 'endZone' || id === 'myShadeCtaBlock') ? 'save' : 'x';
+    if(sel === '#resultCard') return 'season';
+    if(sel === '#endZone') return 'save';
+    if(sel === '#colorAnalysisSection > .analysis-card') return (id === 'seasonsMap') ? 'map' : 'x';
+    if(sel === '#styleGuideSection > .analysis-card') return id === 'runnerSection' ? 'why' : id === 'drainSection' ? 'avoid' : 'colors';
+    if(sel === '#brandSection') return id === 'fdnCard' ? 'fdn' : id === 'pickCard' ? 'lips' : el.classList.contains('step-tag') ? 'x' : 'lips';
+    return 'x';
+  }
+  function tag(){
+    const wrap = document.querySelector('.wrap'); if(!wrap) return;
+    const visit = (parent, sel) => [...parent.children].forEach(c => {
+      if(/^(SCRIPT|STYLE|TEMPLATE)$/.test(c.tagName) || c.classList.contains('pg-head')) return;
+      const cs = CONT().find(s => c.matches(s));
+      if(cs){ c.removeAttribute('data-pg'); visit(c, cs); return; }
+      if(getComputedStyle(c).position === 'fixed') return;
+      c.dataset.pg = screenOf(c, sel);
+    });
+    visit(wrap, '.wrap');
+  }
+  function heads(){
+    SCR().forEach(([k, , eb, t, p]) => {
+      const hk = MODE + '-' + k;
+      let h = document.querySelector(`.pg-head[data-k="${hk}"]`);
+      if(!h){ h = document.createElement('div'); h.className = 'pg-head'; h.dataset.k = k;
+        h.dataset.k = hk; h.innerHTML = `<div class="pg-eb">${eb}</div>${t ? `<h2>${t}</h2>` : ''}${p ? `<p>${p}</p>` : ''}`; }
+      if(t === '{SKIN}'){ const h2 = h.querySelector('h2'); if(h2) h2.textContent = skinTitle || 'Your Skin'; }
+      // (2026-12-31, per Nghi) the heading always sits inside the screen's white card
+      const IN = MODE === 'tool' ? { pick: '#myShadeUploadStage', result: '#myShadeResultCard' } : { reading: '#pgRead .pr-card', skin: '#pgSkin .pr-card', fdn: '#fdnCard', lips: '#pickCard', save: '#saveZone' };
+      let card = IN[k] && document.querySelector(IN[k]);
+      if(MODE === 'tool' && k === 'you') card = [$('myShadeProfileSummaryCard'), $('myShadeNoProfileCard')].find(c => c && (c.classList.contains('show') || c.style.display === 'block')) || $('myShadeNoProfileCard');
+      if(card){ if(card.firstElementChild !== h) card.prepend(h); }
+      else { const first = document.querySelector(`[data-pg="${k}"]:not(.pg-head)`); if(first && first.previousElementSibling !== h) first.before(h); }
+      h.dataset.pg = k;
+    });
+  }
+
+  /* ---------- color helpers ---------- */
+  const hex2rgb = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); };
+  const lin = c => { c /= 255; return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); };
+  function hex2lab(h){ const [r, g, b] = hex2rgb(h).map(lin);
+    const X = (r * .4124 + g * .3576 + b * .1805) / .95047, Y = r * .2126 + g * .7152 + b * .0722, Z = (r * .0193 + g * .1192 + b * .9505) / 1.08883;
+    const f = t => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; return { L: 116 * f(Y) - 16, a: 500 * (f(X) - f(Y)), b: 200 * (f(Y) - f(Z)) }; }
+  function lab2hex(L, a, b){ const fy = (L + 16) / 116, fx = fy + a / 500, fz = fy - b / 200, g = t => t ** 3 > .008856 ? t ** 3 : (t - 16 / 116) / 7.787;
+    const X = g(fx) * .95047, Y = g(fy), Z = g(fz) * 1.08883;
+    const R = X * 3.2406 - Y * 1.5372 - Z * .4986, G = -X * .9689 + Y * 1.8758 + Z * .0415, B = X * .0557 - Y * .204 + Z * 1.057;
+    const e = c => { c = c <= .0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - .055; return Math.max(0, Math.min(255, Math.round(c * 255))).toString(16).padStart(2, '0'); };
+    return '#' + e(R) + e(G) + e(B); }
+
+  /* ---------- data read from the existing results ---------- */
+  function reads(){ const rd = $('readDots'); if(!rd) return {};
+    const o = {}; [...rd.children].forEach(c => { const t = c.innerText || ''; const hx = (t.match(/#[0-9A-F]{6}/i) || [])[0]; const nm = t.replace(/#[0-9A-F]{6}/i, '').trim().split('\n')[0].trim().toLowerCase(); if(hx && nm) o[nm] = hx.toUpperCase(); }); return o; }
+  function metrics(){ return [...document.querySelectorAll('#cielabMetrics .metric-row')].map(r => ({
+    name: (r.querySelector('.metric-name') || {}).textContent || '', word: ((r.querySelector('.metric-pill') || {}).textContent || '').replace(/ (contrast|chroma)$/i, ''),
+    left: parseFloat(((r.querySelector('.metric-marker') || {}).style || {}).left) || 50, bg: (r.querySelector('.metric-track') || {}).style ? r.querySelector('.metric-track').style.background : '' })); }
+  const ORDER = ['Warmth', 'Depth', 'Chroma', 'Contrast'];
+  const sortM = m => ORDER.map(n => m.find(x => x.name === n)).filter(Boolean);
+
+  function facePic(canvas, W, H){
+    const r = (window.fmbsGetResult && window.fmbsGetResult()) || {}, img = $('preview'), fb = r.face_box;
+    canvas.width = W * 2; canvas.height = H * 2; canvas.style.height = H + 'px';
+    const ctx = canvas.getContext('2d'); if(!img || !img.naturalWidth) return null;
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    let sx = 0, sy = 0, sw = iw, sh = ih;
+    if(fb){ sx = Math.max(0, fb.x0 * iw); sy = Math.max(0, fb.y0 * ih); sw = Math.min(iw, fb.x1 * iw) - sx; sh = Math.min(ih, fb.y1 * ih) - sy; }
+    const want = W / H; if(sw / sh > want){ const nw = sh * want; sx += (sw - nw) / 2; sw = nw; } else { const nh = sw / want; sy += (sh - nh) / 2; sh = nh; }
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W * 2, H * 2);
+    return p => p ? { x: (p.x * iw - sx) / sw * W, y: (p.y * ih - sy) / sh * H } : null;
+  }
+  const avail = () => window.innerHeight - 90 - 14;
+  // one line style for the whole page: white halo + rose dashes, a dot filled with the color read there
+  const LINE = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,.9)" stroke-width="3.5" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#8e3b4a" stroke-width="1.6" stroke-dasharray="4 3.5"/>`;
+  const DOT = (x, y, c) => `<circle cx="${x}" cy="${y}" r="6" fill="${c}" stroke="#fff" stroke-width="2.4"/>`;
+
+  /* ---------- screen: reading ---------- */
+  function buildReading(){
+    const wrap = document.querySelector('.wrap'); let box = $('pgRead');
+    if(!box){ box = document.createElement('div'); box.id = 'pgRead'; const ms = $('mirrorStage'); (ms || wrap.firstChild).before(box); }
+    const W = Math.min(wrap.clientWidth || 360, 440) - 22, H = Math.round(Math.max(240, Math.min(W * 1.15, avail() - 92 - 200)));
+    box.innerHTML = `<div class="pr-card"><div class="pr-photo"><canvas></canvas><svg></svg></div><div class="pr-bars"></div></div>`;
+    const map = facePic(box.querySelector('canvas'), W, H);
+    const r = (window.fmbsGetResult && window.fmbsGetResult()) || {}, rp = r.read_pts || {}, c = reads();
+    const spots = [
+      ['Brow', c.eyebrow || c.brow, rp.brow, 'L'], ['Sclera', c.sclera, rp.sclera, 'L'],
+      ['Iris', c.iris, rp.iris, 'R'], ['Skin', c.skin, r.skin_pt, 'R']
+    ].map(([n, hx, p, side]) => ({ n, hx, side, d: map && map(p) })).filter(s => s.hx && s.d);
+    // spread tags per side so they never overlap
+    // tags sit level with their dot where they can; on each side they keep the dots' top-to-bottom order, so lines never cross
+    ['L', 'R'].forEach(side => { const g = spots.filter(s => s.side === side).sort((a, b) => a.d.y - b.d.y);
+      const ideal = g.map((s, j) => s.d.y + (g.length > 1 ? (j === 0 ? -18 : j === g.length - 1 ? 18 : 0) : 0));
+      let y = 20; g.forEach((s, j) => { s.ty = Math.max(y, Math.min(H - 20, ideal[j])); y = s.ty + 36; }); });
+    const svg = box.querySelector('svg'), ph = box.querySelector('.pr-photo');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = spots.map(s => LINE(s.d.x, s.d.y, s.side === 'L' ? 90 : W - 90, s.ty)).join('') + spots.map(s => DOT(s.d.x, s.d.y, s.hx)).join('');
+    spots.forEach(s => { const t = document.createElement('div'); t.className = 'pr-tag'; t.style.top = s.ty + 'px'; t.style[s.side === 'L' ? 'left' : 'right'] = '8px';
+      t.innerHTML = `<i style="background:${s.hx}"></i><span><b>${s.n}</b><small>${s.hx}</small></span>`; ph.appendChild(t); });
+    box.querySelector('.pr-bars').innerHTML = sortM(metrics()).map(m => `<div class="pr-bar"><div class="t"><b>${m.name}</b><span>${m.word}</span></div><div class="tr" style="background:${m.bg}"><i style="left:${m.left}%"></i></div></div>`).join('');
+  }
+
+  let skinTitle = '';
+  const mine_ = v => /olive/i.test(v) ? 'Olive' : /cool/i.test(v) ? 'Cool' : /warm/i.test(v) ? 'Warm' : 'Neutral';
+  /* ---------- screen: skin analysis + olive check ---------- */
+  function buildSkin(){
+    let box = $('pgSkin');
+    if(!box){ box = document.createElement('div'); box.id = 'pgSkin'; $('pgRead').after(box); }
+    const c = reads(), hx = c.skin; if(!hx){ box.innerHTML = ''; return; }
+    const sa = document.querySelector('#cielabMetrics .skin-an'), verdict = ((sa && sa.querySelector('.sa-verdict')) || {}).textContent || '';
+    skinTitle = verdict || mine_(verdict);
+    const olive = /olive/i.test(verdict), L = hex2lab(hx), Ls = Math.max(35, Math.min(85, L.L));
+    const REF = [['Cool', 16, 9], ['Neutral', 13, 15], ['Warm', 12, 22], ['Olive', 8, 15]];
+    const mine = olive ? 'Olive' : /cool/i.test(verdict) ? 'Cool' : /warm/i.test(verdict) ? 'Warm' : 'Neutral';
+    const bars = sa ? [...sa.querySelectorAll('.sa-row')].map(r => ({ n: (r.querySelector('.sa-name') || {}).textContent, w: (r.querySelector('.sa-word') || {}).textContent, l: parseFloat(r.querySelector('i').style.left) || 50, bg: r.querySelector('.sa-bar').style.background })) : [];
+    const wrapW = Math.min(document.querySelector('.wrap').clientWidth || 360, 440) - 22, PW = Math.round(wrapW * 0.5), PH = Math.round(PW * 1.2);
+    box.innerHTML = `<div class="pr-card" style="padding:14px 14px 12px">
+      <div class="sk-vis" style="height:${PH}px"><div class="pr-photo" style="width:${PW}px"><canvas></canvas></div><svg viewBox="0 0 ${wrapW - 28} ${PH}"></svg>
+        <div class="sk-circ" style="background:${hx}"></div><div class="sk-cap"><b>Your skin</b><small>${hx}</small></div></div>
+      <p class="sk-why" style="text-align:center;margin:8px 0 2px">We read your cheek, away from shadows, to see how much red and yellow your skin holds.</p>
+      <div class="pr-bars" style="padding:10px 2px 0">${bars.map(b => `<div class="pr-bar"><div class="t"><b>${b.n}</b><span>${b.w}</span></div><div class="tr" style="background:${b.bg}"><i style="left:${b.l}%"></i></div></div>`).join('')}</div>
+      <div class="sk-cmp">${REF.map(([n, a, b]) => `<div class="${n === mine ? 'on' : ''}"><i style="background:${n === mine ? hx : lab2hex(Ls, a, b)}"></i>${n}</div>`).join('')}</div>
+      <p class="sk-why">${olive ? 'Your skin has a little <b>less red</b> than most at your depth. That soft green-gray hint is what makes skin <b>olive</b>, and it is why some colors love you more.' : `Your skin sits closest to <b>${mine.toLowerCase()}</b> skin at your depth. Colors that share this undertone will bring out your glow.`}</p>
+    </div>`;
+    const map = facePic(box.querySelector('canvas'), PW, PH), r = (window.fmbsGetResult && window.fmbsGetResult()) || {}, d = map && map(r.skin_pt);
+    const circ = box.querySelector('.sk-circ'), CR = 46, cx = (wrapW - 28) - 12 - CR, cy = PH / 2 - 10;
+    circ.style.cssText += `;left:${cx - CR}px;top:${cy - CR}px;width:${CR * 2}px;height:${CR * 2}px`;
+    box.querySelector('.sk-cap').style.cssText = `left:${cx - 50}px;top:${cy + CR + 6}px`;
+    if(d) box.querySelector('svg').innerHTML = LINE(d.x, d.y, cx - CR, cy) + DOT(d.x, d.y, hx);
+  }
+
+  /* ---------- screen: season ---------- */
+  function buildSeason(){
+    const rc = $('resultCard'); if(!rc) return; let box = $('pgSeason');
+    if(!box){ box = document.createElement('div'); box.id = 'pgSeason'; const th = rc.querySelector('.fb-thumbs'); th ? th.before(box) : rc.prepend(box); }
+    const name = (($('seasonName') || {}).textContent || '').trim(); if(!name){ box.innerHTML = ''; return; }
+    const pal = (window.fmbsPalette ? window.fmbsPalette(name) : []).map(p => p.hex).filter(Boolean);
+    const five = pal.length ? [0, .2, .45, .7, .9].map(f => pal[Math.floor(f * (pal.length - 1))]) : [];
+    const to = m => { const w = m.word.toLowerCase();
+      if(m.name === 'Warmth') return /cool/.test(w) ? 'cool side' : /warm/.test(w) ? 'warm side' : 'in between';
+      if(m.name === 'Depth') return /light/.test(w) && /medium/.test(w) ? 'light to medium' : /light/.test(w) ? 'light' : /deep/.test(w) ? 'deep' : 'medium';
+      if(m.name === 'Chroma') return /muted/.test(w) ? 'soft colors' : /vivid|bright/.test(w) ? 'bright colors' : 'clear colors';
+      return /low/.test(w) ? 'gentle blends' : /high/.test(w) ? 'bold contrast' : 'balanced'; };
+    const conf = ((($('confidenceNote') || {}).innerText || '').match(/(\d+)%/) || [])[1];
+    const M = Object.fromEntries(metrics().map(m => [m.name, m.word.toLowerCase()]));
+    const say = `Your coloring is ${M.Warmth || 'balanced'}, ${M.Depth || 'medium'} in depth, and ${M.Chroma || 'balanced'}. Colors with this same gentle feel will make you glow.`;
+    box.innerHTML = `<div class="ps"><div class="y">You are a</div><div class="n">${name}.</div>
+      <div class="dots">${five.map(h => `<i style="background:${h}"></i>`).join('')}</div>
+      <p class="say">${say}</p>
+      <div class="how">How we got it</div>
+      <div class="grid">${sortM(metrics()).map(m => `<div class="tile"><div class="nm">${m.name}</div><div class="w">${m.word}</div><div class="tr" style="background:${m.bg}"><i style="left:${m.left}%"></i></div><div class="to">→ ${to(m)}</div></div>`).join('')}</div>
+      <div class="eq">= <b>${name}</b></div>
+      ${conf ? `<div class="conf">${conf}% match: your colors fit ${name} beautifully.</div>` : ''}</div>`;
+  }
+
+  /* ---------- pager ---------- */
+  let cur = 0, on = false;
+  const has = k => [...document.querySelectorAll(`[data-pg="${k}"]:not(.pg-head)`)].some(el => el.style.display !== 'none' && el.innerHTML.trim());
+  const list = () => SCR().filter(s => has(s[0]));
+  function fit(){
+    const wrap = document.querySelector('.wrap'); if(!wrap) return;
+    wrap.style.zoom = 1;
+    const h = document.documentElement.scrollHeight - 90 - 12, room = window.innerHeight - 90 - 12;
+    const z = room / h; wrap.style.zoom = (z < 1 && z > 0.72) ? z.toFixed(3) : 1;
+  }
+  function show(i){
+    if(MODE === 'season'){ try{ buildReading(); buildSkin(); buildSeason(); }catch(e){ console.warn('pg build', e); } }
+    tag(); heads();
+    const L = list(); if(!L.length) return;
+    cur = Math.max(0, Math.min(i, L.length - 1));
+    const k = L[cur][0];
+    document.querySelectorAll('.pg-here').forEach(el => el.classList.remove('pg-here'));
+    document.querySelectorAll(`[data-pg="${k}"]`).forEach(el => { if(!el.classList.contains('pg-head') || el.dataset.k === MODE + '-' + k) el.classList.add('pg-here'); });
+    if(MODE === 'tool' && k === 'twins') trimTwins();
+    if(MODE === 'season' && k === 'lips') trimList('shadePodium', 'pgLipsMore');
+    CONT().forEach(s => document.querySelectorAll(s).forEach(c => c.classList.toggle('pg-empty', !c.querySelector('.pg-here'))));
+    $('pgBar').innerHTML = L.map((s, j) => `<i class="${j < cur ? 'done' : j === cur ? 'cur' : ''}" data-j="${j}" title="${s[1]}"></i>`).join('');
+    $('pgCount').textContent = `${cur + 1} / ${L.length} · ${L[cur][1]}`;
+    $('pgBack').disabled = false; $('pgBack').lastChild.textContent = cur === 0 ? 'Home' : 'Back';
+    $('pgNext').firstChild.textContent = cur === L.length - 1 ? 'Start Over' : 'Next';
+    window.scrollTo(0, 0);
+    setTimeout(() => { window.dispatchEvent(new Event('resize')); fit(); }, 60);
+  }
+  const go = d => { const n = list().length; if((d > 0 && cur >= n - 1) || (d < 0 && cur === 0)){ const h = $('fmbsHomeBtn'); if(h) h.click(); return; } show(cur + d); };
+  // long shopping lists show the top 3 first, like the foundation list
+  function trimTwins(){ trimList('myShadeSimilarGrid', 'pgTwinsMore'); }
+  function trimList(gid, bid){
+    const g = $(gid); if(!g || g.dataset.all) return;
+    const rows = [...g.children].filter(r => r.querySelector('.fdn-buy'));
+    rows.forEach(r => { if(r.dataset.pgx) return; r.dataset.pgx = '1';
+      const cr = r.querySelector('.shade-result-conf-row'), num = r.querySelector('.shade-result-conf-num');
+      if(cr && num){ const v = parseFloat(num.textContent) || 0; const bar = document.createElement('span'); bar.className = 'fdn-bar'; bar.innerHTML = `<b style="width:${Math.max(0, Math.min(100, v))}%"></b>`; cr.insertBefore(bar, num); num.textContent = num.textContent.replace(/similar to your color/i, 'similar'); }
+      const w = r.querySelector('.shade-result-why'); if(w){ const t = w.textContent.trim(), i = t.indexOf('—'); let s = i >= 0 ? t.slice(i + 1).trim() : t; s = s.charAt(0).toUpperCase() + s.slice(1); w.textContent = s; } });
+    rows.forEach((r, j) => r.classList.toggle('pg-xrow', j >= 3));
+    let b = $(bid);
+    if(rows.length > 3){ if(!b){ b = document.createElement('button'); b.type = 'button'; b.id = bid; b.className = 'pg-more'; b.textContent = 'See all matches';
+      b.onclick = () => { g.dataset.all = '1'; g.querySelectorAll('.pg-xrow').forEach(r => r.classList.remove('pg-xrow')); b.remove(); setTimeout(fit, 50); }; }
+      if(rows[2].nextElementSibling !== b) rows[2].after(b); }
+  }
+  let toolRes = false, sig = '';
+  function check(){
+    const rc = $('resultCard'), ms = $('myShadeSection');
+    const season = document.body.classList.contains('season-shown') && rc && rc.classList.contains('show');
+    const tool = !season && ms && ms.style.display !== 'none' && ms.offsetParent !== null && !document.documentElement.classList.contains('cv-lock');
+    const want = season ? 'season' : tool ? 'tool' : null;
+    if(want && (!on || MODE !== want)){ MODE = want; on = true; toolRes = false; sig = ''; document.body.classList.add('pg-on'); document.body.classList.toggle('pg-tool', want === 'tool'); show(0); peek(2500); return; }
+    if(!want && on){ on = false; document.body.classList.remove('pg-on', 'pg-tool'); const w = document.querySelector('.wrap'); if(w) w.style.zoom = 1; return; }
+    if(on && MODE === 'tool'){
+      const r = $('myShadeResultCard'), shown = !!(r && r.classList.contains('show'));
+      if(shown && !toolRes){ toolRes = true; const g = $('myShadeSimilarGrid'); if(g) delete g.dataset.all; tag(); const L = list(); const j = L.findIndex(s => s[0] === 'result'); show(j < 0 ? 0 : j); peek(2500); return; }
+      if(!shown && toolRes){ toolRes = false; tag(); const L = list(); const j = L.findIndex(s => s[0] === 'pick'); show(j < 0 ? 0 : j); return; }
+      tag(); heads(); { const L0 = list(), k0 = L0[cur] && L0[cur][0]; document.querySelectorAll('.pg-head').forEach(h => h.classList.toggle('pg-here', h.dataset.k === MODE + '-' + k0)); }
+      const s2 = list().map(s => s[0]).join(','); if(sig && s2 !== sig){ sig = s2; const keep = cur; show(keep); } else sig = s2;
+    }
+  }
+  $('pgNext').addEventListener('click', () => go(1));
+  $('pgBack').addEventListener('click', () => go(-1));
+  $('pgBar').addEventListener('click', e => { const b = e.target.closest('i'); if(b) show(+b.dataset.j); });
+
+  /* Back / Next show on hover near the bottom, or for a moment after a tap */
+  const bot = $('pgBot'); let hideT = 0, overBot = false;
+  function peek(ms){ bot.classList.add('show'); clearTimeout(hideT); hideT = setTimeout(() => { if(!overBot) bot.classList.remove('show'); }, ms || 2800); }
+  $('pgHot').addEventListener('mouseenter', () => peek(2000));
+  bot.addEventListener('mouseenter', () => { overBot = true; peek(); });
+  bot.addEventListener('mouseleave', () => { overBot = false; peek(1200); });
+  document.addEventListener('mousemove', e => { if(on && e.clientY > window.innerHeight - 90) peek(1500); }, { passive: true });
+
+  /* swipe left / right; drags on wheels, sliders and canvases are left alone */
+  let sx = 0, sy = 0, st = 0, skip = false;
+  const NOSWIPE = 'canvas,svg,input,select,textarea,button,a,[draggable],.sm-tiles,#runnerSection,.pal-tabs,.shade-tabs,.fdn-row,#pgBot';
+  document.addEventListener('touchstart', e => { if(!on) return; const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); skip = !!e.target.closest(NOSWIPE); }, { passive: true });
+  document.addEventListener('touchend', e => { if(!on) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if(!skip && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6 && Date.now() - st < 700){ go(dx < 0 ? 1 : -1); return; }
+    if(Math.abs(dx) < 10 && Math.abs(dy) < 10) peek(); }, { passive: true });
+  document.addEventListener('keydown', e => { if(!on || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; if(e.key === 'ArrowRight') go(1); if(e.key === 'ArrowLeft') go(-1); });
+  window.addEventListener('resize', () => { if(on){ clearTimeout(window.__pgFitT); window.__pgFitT = setTimeout(fit, 150); } });
+
+  window.fmbsPager = { show: i => show(i), get cur(){ return cur; }, peek };
+  new MutationObserver(check).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  // a new look tab or brand filter redraws the list: keep it trimmed to the top 3
+  new MutationObserver(() => { if(!on) return; const L = list(), k = L[cur] && L[cur][0];
+    if(MODE === 'season' && k === 'lips') trimList('shadePodium', 'pgLipsMore'); if(MODE === 'tool' && k === 'twins') trimTwins(); })
+    .observe(document.querySelector('.wrap') || document.body, { childList: true, subtree: true });
+  setInterval(check, 800);
+})();
+</script>
+
+
 </body>
 </html>
