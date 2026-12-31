@@ -10737,6 +10737,7 @@ function bestFoundations(skin){
 }
 function renderFoundationMatches(skin){
   const host = document.getElementById('fdnList'); if(!host) return;
+  const fc = document.getElementById('fdnCard'); if(fc) fc.classList.add('show');
   if(skin) fdnLast = skin; skin = fdnLast;
   const skinHex = currentCustomerSkinHex || '#e2b48f';
   document.querySelectorAll('#fdnCard .fdn-key .fdn-dot i').forEach((el, i) => { el.style.background = i ? (bestFoundations(skin)[0] || {}).hex || skinHex : skinHex; });
